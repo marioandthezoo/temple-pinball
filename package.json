@@ -1,0 +1,29 @@
+{
+  "name": "temple-pinball",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Temple of the Golden Idol: an adventure-archaeologist pinball table for Android phones and laptops.",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "android": "npm run build && npx cap sync android && npx cap open android",
+    "android:apk": "npm run build && npx cap sync android && cd android && ./gradlew assembleDebug",
+    "build:single": "tsc --noEmit && vite build --mode single",
+    "icons": "node scripts/make-icons.cjs"
+  },
+  "dependencies": {
+    "@capacitor/core": "^8.5.3"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^8.5.3",
+    "@capacitor/cli": "^8.5.3",
+    "typescript": "^5.9.3",
+    "vite": "^8.3.5",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.0.5"
+  }
+}

@@ -1,0 +1,93 @@
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  height: 100%;
+  background: #0b0705;
+  color: #f0dfbf;
+  font-family: Georgia, 'Times New Roman', serif;
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#table {
+  position: fixed;
+  inset: 0;
+  display: block;
+  touch-action: none;
+}
+.side {
+  position: fixed;
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(300px, calc((100vw - 50vh) / 2 - 40px));
+  max-height: 90vh;
+  overflow: auto;
+  padding: 18px 20px;
+  border: 1px solid #6b5126;
+  border-radius: 10px;
+  background: linear-gradient(#1d150d, #120c07);
+  font-size: 14px;
+  line-height: 1.45;
+  pointer-events: none;
+  display: none;
+}
+#side-left { left: 20px; }
+#side-right { right: 20px; }
+@media (min-aspect-ratio: 1/1) and (min-width: 1000px) {
+  .side { display: block; }
+}
+.side h1 { font-size: 22px; color: #e3ad4a; margin: 0 0 12px; letter-spacing: 1px; }
+.side h2 { font-size: 15px; color: #e3ad4a; text-transform: uppercase; letter-spacing: 2px; margin: 16px 0 6px; }
+.side dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0; }
+.side dt { color: #ffd98a; font-weight: bold; }
+.side dd { margin: 0; color: #d9c7a3; }
+.side ul, .side ol { padding-left: 20px; margin: 6px 0; }
+.side p { margin: 6px 0; color: #d9c7a3; }
+#pause-btn {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  right: 8px;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid rgba(227, 173, 74, 0.6);
+  background: rgba(20, 14, 8, 0.6);
+  color: #e3ad4a;
+  font-size: 13px;
+  z-index: 5;
+}
+#menu {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  background: rgba(5, 3, 2, 0.78);
+}
+#menu[hidden] { display: none; }
+#menu .card {
+  width: min(360px, calc(100vw - 32px));
+  padding: 22px;
+  border: 1px solid #8a6a30;
+  border-radius: 14px;
+  background: linear-gradient(#2a1e12, #160f08);
+  text-align: center;
+}
+#menu h1 { margin: 0 0 14px; color: #e3ad4a; letter-spacing: 3px; text-transform: uppercase; font-size: 22px; }
+#menu button {
+  display: block;
+  width: 100%;
+  margin: 8px 0;
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid #8a6a30;
+  background: #3a2914;
+  color: #ffe2a8;
+  font: inherit;
+  font-size: 16px;
+}
+#menu button:active { background: #5a3f1c; }
+#menu .help { margin-top: 12px; font-size: 13px; text-align: left; color: #d9c7a3; }

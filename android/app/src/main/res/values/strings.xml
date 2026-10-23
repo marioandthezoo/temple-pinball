@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Idol Pinball</string>
+    <string name="title_activity_main">Idol Pinball</string>
+    <string name="package_name">com.marioandthezoo.templepinball</string>
+    <string name="custom_url_scheme">com.marioandthezoo.templepinball</string>
+</resources>

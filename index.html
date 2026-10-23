@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0705" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="description" content="Temple of the Golden Idol: an adventure-archaeologist pinball table with real physics and synthesized cabinet sounds." />
+    <link rel="icon" type="image/png" href="icons/icon-192.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <title>Temple of the Golden Idol</title>
+  </head>
+  <body>
+    <canvas id="table" aria-label="Pinball table"></canvas>
+
+    <aside id="side-left" class="side">
+      <h1>Temple of the<br />Golden Idol</h1>
+      <h2>Controls</h2>
+      <dl>
+        <dt>Left Shift</dt><dd>Left flipper</dd>
+        <dt>Right Shift</dt><dd>Right flipper</dd>
+        <dt>Hold Right Shift / Space</dt><dd>Pull plunger, release to launch</dd>
+        <dt>Z · / · ↑</dt><dd>Nudge left · right · forward</dd>
+        <dt>M</dt><dd>Music on / off</dd>
+        <dt>P / Esc</dt><dd>Pause</dd>
+      </dl>
+    </aside>
+    <aside id="side-right" class="side">
+      <h2>Adventures</h2>
+      <p>Shoot the <b>Idol scoop</b> to start an adventure. Finish all four to unlock the <b>Grail Quest</b>.</p>
+      <ul>
+        <li><b>Raid the Temple</b> — ramp ×3</li>
+        <li><b>Boulder Run</b> — orbits ×3, dodge the boulder</li>
+        <li><b>Well of Souls</b> — snake targets ×6</li>
+        <li><b>Mine Cart Chase</b> — ramps &amp; orbits ×4</li>
+      </ul>
+      <h2>Ark Multiball</h2>
+      <p>Clear the snake pit to light the lock, then lock 3 idols in the scoop. Ramps score jackpots; every 3rd lights the super jackpot.</p>
+      <h2>High scores</h2>
+      <ol id="scores"></ol>
+    </aside>
+
+    <button id="pause-btn" aria-label="Pause">❚❚</button>
+
+    <div id="menu" hidden>
+      <div class="card">
+        <h1>Paused</h1>
+        <button data-act="resume">Resume</button>
+        <button data-act="music">Music: on</button>
+        <button data-act="sfx">Sound effects: on</button>
+        <button data-act="voice">Voice callouts: on</button>
+        <button data-act="restart">New game</button>
+        <div class="help">
+          <p><b>Phone:</b> tap / hold the left or right half of the screen for each flipper. Hold the right side to pull the plunger, then let go. Shake to nudge.</p>
+          <p><b>Laptop:</b> Left and Right Shift flip. Hold Right Shift or Space to launch.</p>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
