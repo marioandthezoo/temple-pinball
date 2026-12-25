@@ -1,25 +1,8 @@
 // Rules for "Temple of the Golden Idol": adventures (modes), virtual-lock
 // multiball, jackpots, bonus multiplier, kickback, ball save and tilt.
 import { Ball, Hit, makeBall } from './physics';
-import {
-  BOULDER_MAX_X,
-  BOULDER_MIN_X,
-  BUMPERS,
-  DROPS,
-  KICKBACK_Y,
-  ORBIT_L,
-  ORBIT_R,
-  PLUNGER,
-  RAMP_AXIS,
-  ROLLOVERS,
-  SCOOP,
-  SHOOTER_X,
-  SPINNER,
-  TOP_LANES,
-  TableParts,
-  buildTable,
-  sampleRamp,
-} from './table';
+import { LAYOUTS, type Layout } from './layouts';
+import { KICKBACK_Y, LANE_Y, ORBIT_L, ORBIT_R, PLUNGER, ROLLOVERS, SHOOTER_X, SPINNER, TableParts, buildTable } from './table';
 import { Sound } from './audio';
 
 export type Phase = 'attract' | 'play' | 'bonus' | 'over';
@@ -79,7 +62,6 @@ export interface Message {
   big?: boolean;
 }
 
-const RAMP = sampleRamp(3);
 const HS_KEY = 'temple-pinball.highscores';
 const PLUNGE_MIN = 1300;
 const PLUNGE_MAX = 3050;
@@ -142,8 +124,19 @@ export class Game {
   private prevRight = false;
   private boulderOn = false;
 
-  constructor(public sound: Sound) {
-    this.parts = buildTable();
+  /** Layouts still to come, in shuffled order, so none repeats until all have been played. */
+  private deck: Layout[] = [];
+  /** How often a stuck ball had to be shaken loose. */
+  ballSearches = 0;
+  /** Seconds the ball has been at rest where it should not be. */
+  private stuckFor = 0;
+  private stuckAt = { x: 0, y: 0 };
+
+  constructor(
+    public sound: Sound,
+    private layouts: Layout[] = LAYOUTS,
+  ) {
+    this.parts = buildTable(this.dealLayout());
     this.highScores = loadScores();
   }
 
@@ -151,8 +144,8 @@ export class Game {
     return this.parts.world;
   }
 
-  get rampPath() {
-    return RAMP;
+  get layout(): Layout {
+    return this.parts.layout;
   }
 
   // ---------- helpers ----------
@@ -198,6 +191,29 @@ export class Game {
     this.world.balls.push(b);
   }
 
+  // ---------- layouts ----------
+
+  /** Take the next layout from the shuffled deck, never the one in play. */
+  private dealLayout(): Layout {
+    if (!this.deck.length) {
+      this.deck = [...this.layouts];
+      for (let i = this.deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [this.deck[i], this.deck[j]] = [this.deck[j], this.deck[i]];
+      }
+      if (this.deck.length > 1 && this.deck[this.deck.length - 1] === this.parts?.layout) this.deck.unshift(this.deck.pop()!);
+    }
+    return this.deck.pop()!;
+  }
+
+  /** Rebuild the table on the next layout. Only while no ball is on it. */
+  private changeLayout(): void {
+    this.parts = buildTable(this.dealLayout());
+    this.orbitStart.clear();
+    this.dropResetAt = -1;
+    this.spinnerVel = 0;
+  }
+
   // ---------- game flow ----------
 
   startGame(): void {
@@ -208,7 +224,6 @@ export class Game {
     this.superLit = false;
     this.cancelPlunge();
     this.startKeyHeld = true;
-    this.parts = buildTable();
     this.phase = 'play';
     this.score = 0;
     this.ballNum = 1;
@@ -247,9 +262,10 @@ export class Game {
     this.ballSave = 10;
     this.ballSaveArmed = false;
     this.skillLane = Math.floor(Math.random() * 3);
-    this.resetDrops(false);
+    this.changeLayout();
+    this.sound.tableShift();
     this.serveBall();
-    this.show(`BALL ${this.ballNum}`, 'PULL THE PLUNGER', 2.2, true);
+    this.show(`BALL ${this.ballNum}`, this.layout.name, 2.6, true);
   }
 
   private endBall(): void {
@@ -362,6 +378,7 @@ export class Game {
     this.updateRiders(dt);
     this.updateScoop(dt);
     this.updateDrops();
+    this.freeStuckBall(dt);
 
     if (this.phase === 'play') {
       if (this.mode) {
@@ -463,6 +480,7 @@ export class Game {
 
   private sensors(h: number): void {
     const balls = this.world.balls;
+    const { lanes, axis, scoop } = this.layout;
     for (let i = balls.length - 1; i >= 0; i--) {
       const b = balls[i];
       if (b.held) continue;
@@ -474,10 +492,9 @@ export class Game {
       if (x > SHOOTER_X && py >= 340 && y < 340) this.sound.gate(x);
 
       // Top lanes (ball moving down through the lane).
-      for (let k = 0; k < TOP_LANES.length; k++) {
-        const ln = TOP_LANES[k];
-        if (Math.abs(x - ln.x) < 16 && py < ln.y && y >= ln.y) this.laneHit(k, b);
-      }
+      lanes.forEach((lx, k) => {
+        if (Math.abs(x - lx) < 16 && py < LANE_Y && y >= LANE_Y) this.laneHit(k, b);
+      });
 
       // In/outlanes.
       for (const [key, ro] of Object.entries(ROLLOVERS)) {
@@ -485,9 +502,12 @@ export class Game {
       }
 
       // Kickback in the left outlane.
-      if (this.kickback && !this.tilted && x < 58 && py < KICKBACK_Y && y >= KICKBACK_Y) {
-        b.vy = -2700;
-        b.vx = 40;
+      if (this.kickback && !this.tilted && x < 80 && py < KICKBACK_Y && y >= KICKBACK_Y) {
+        // Straight up the middle of the lane and through the flap above it,
+        // which then steers the falling ball back into play.
+        b.x = ROLLOVERS.outL.x;
+        b.vx = 0;
+        b.vy = -1700;
         this.kickback = false;
         this.flash('kickback', 0.6);
         this.sound.kickout(x);
@@ -509,22 +529,22 @@ export class Game {
       this.orbitSensor(b, 'R', x > ORBIT_R.x0 && x < ORBIT_R.x1, ORBIT_R.y);
 
       // Ramp entrance: the climb slows the ball; enough speed reaches the cart.
-      const rx = x - RAMP_AXIS.mx;
-      const ry = y - RAMP_AXIS.my;
-      const u = rx * RAMP_AXIS.dx + ry * RAMP_AXIS.dy;
-      const w = -rx * RAMP_AXIS.dy + ry * RAMP_AXIS.dx;
-      if (u > 0 && u < RAMP_AXIS.len && Math.abs(w) < 28) {
-        b.vx -= RAMP_AXIS.dx * 2300 * h;
-        b.vy -= RAMP_AXIS.dy * 2300 * h;
-        if (u > RAMP_AXIS.len - 22) {
-          const along = b.vx * RAMP_AXIS.dx + b.vy * RAMP_AXIS.dy;
+      const rx = x - axis.mx;
+      const ry = y - axis.my;
+      const u = rx * axis.dx + ry * axis.dy;
+      const w = -rx * axis.dy + ry * axis.dx;
+      if (u > 0 && u < axis.len && Math.abs(w) < 28) {
+        b.vx -= axis.dx * 2300 * h;
+        b.vy -= axis.dy * 2300 * h;
+        if (u > axis.len - 22) {
+          const along = b.vx * axis.dx + b.vy * axis.dy;
           this.captureRamp(b, along);
           continue;
         }
       }
 
       // Idol scoop.
-      if (!this.scoopHold && this.time > this.scoopCool && Math.hypot(x - SCOOP.x, y - SCOOP.y) < 14 && Math.hypot(b.vx, b.vy) < 1700) {
+      if (!this.scoopHold && this.time > this.scoopCool && Math.hypot(x - scoop.x, y - scoop.y) < 14 && Math.hypot(b.vx, b.vy) < 1700) {
         this.captureScoop(b);
         continue;
       }
@@ -599,20 +619,21 @@ export class Game {
   }
 
   private updateRiders(dt: number): void {
+    const { pts, length } = this.layout.track;
     for (let i = this.riders.length - 1; i >= 0; i--) {
       const r = this.riders[i];
       r.s += r.speed * dt;
       // Gentle downhill after the crest.
-      if (r.s > RAMP.length * 0.35) r.speed = Math.min(2000, r.speed + 600 * dt);
-      const idx = Math.min(RAMP.pts.length - 1, Math.floor((r.s / RAMP.length) * (RAMP.pts.length - 1)));
-      const [x, y] = RAMP.pts[idx];
+      if (r.s > length * 0.35) r.speed = Math.min(2000, r.speed + 600 * dt);
+      const idx = Math.min(pts.length - 1, Math.floor((r.s / length) * (pts.length - 1)));
+      const [x, y] = pts[idx];
       r.ball.px = r.ball.x;
       r.ball.py = r.ball.y;
       r.ball.x = x;
       r.ball.y = y;
       r.ball.spin += (r.speed * dt) / r.ball.r;
-      if (r.s >= RAMP.length) {
-        const prev = RAMP.pts[Math.max(0, RAMP.pts.length - 4)];
+      if (r.s >= length) {
+        const prev = pts[Math.max(0, pts.length - 4)];
         const d = Math.hypot(x - prev[0], y - prev[1]) || 1;
         r.ball.vx = ((x - prev[0]) / d) * 500;
         r.ball.vy = ((y - prev[1]) / d) * 500;
@@ -681,12 +702,13 @@ export class Game {
   }
 
   private captureScoop(b: Ball): void {
+    const { scoop } = this.layout;
     b.held = true;
-    b.x = SCOOP.x;
-    b.y = SCOOP.y;
+    b.x = scoop.x;
+    b.y = scoop.y;
     b.vx = b.vy = 0;
     this.scoopHold = { ball: b, t: 1.3 };
-    this.sound.scoopIn(SCOOP.x);
+    this.sound.scoopIn(scoop.x);
     this.flash('scoop', 1);
     this.orbitStart.delete(b.id);
     if (this.tilted) return;
@@ -734,14 +756,17 @@ export class Game {
     this.scoopHold.t -= dt;
     if (this.scoopHold.t <= 0) {
       const b = this.scoopHold.ball;
+      const { scoop } = this.layout;
+      const a = scoop.kick + (Math.random() - 0.5) * 0.16;
+      const v = 570 + Math.random() * 160;
       b.held = false;
-      b.x = SCOOP.x + 14;
-      b.y = SCOOP.y + 16;
+      b.x = scoop.x + Math.cos(a) * 21;
+      b.y = scoop.y + Math.sin(a) * 21;
       this.scoopCool = this.time + 0.6;
-      b.vx = 380 + Math.random() * 120;
-      b.vy = 420 + Math.random() * 120;
+      b.vx = Math.cos(a) * v;
+      b.vy = Math.sin(a) * v;
       this.scoopHold = null;
-      this.sound.kickout(SCOOP.x);
+      this.sound.kickout(scoop.x);
       this.flash('scoopKick', 0.3);
     }
   }
@@ -763,7 +788,7 @@ export class Game {
     if (def.id === 'souls') this.sound.hiss();
   }
 
-  private endMode(won: boolean): void {
+  endMode(won: boolean): void {
     const m = this.mode;
     if (!m) return;
     this.mode = null;
@@ -781,7 +806,7 @@ export class Game {
     }
   }
 
-  private setBoulder(on: boolean): void {
+  setBoulder(on: boolean): void {
     this.boulderOn = on;
     const bo = this.parts.boulder;
     bo.enabled = on;
@@ -792,10 +817,11 @@ export class Game {
   private updateBoulder(): void {
     const bo = this.parts.boulder;
     if (!this.boulderOn) return;
-    if (bo.x > BOULDER_MAX_X && bo.vx > 0) {
+    const { x0, x1 } = this.layout.boulder;
+    if (bo.x > x1 && bo.vx > 0) {
       bo.vx = -bo.vx;
       this.sound.boulderThud(bo.x);
-    } else if (bo.x < BOULDER_MIN_X && bo.vx < 0) {
+    } else if (bo.x < x0 && bo.vx < 0) {
       bo.vx = -bo.vx;
       this.sound.boulderThud(bo.x);
     }
@@ -815,6 +841,23 @@ export class Game {
     this.sound.knocker();
     this.sound.say('Multiball');
     this.sound.setTempo(132);
+  }
+
+  /** Ball search: if a ball ever comes to rest up on the table, shake it loose. */
+  private freeStuckBall(dt: number): void {
+    const b = this.world.balls.find((q) => !q.held && q.x < SHOOTER_X && q.y < 900);
+    if (!b || Math.hypot(b.x - this.stuckAt.x, b.y - this.stuckAt.y) > 6) {
+      this.stuckFor = 0;
+      if (b) this.stuckAt = { x: b.x, y: b.y };
+      return;
+    }
+    this.stuckFor += dt;
+    if (this.stuckFor < 3) return;
+    this.stuckFor = 0;
+    this.ballSearches++;
+    b.vx = (Math.random() < 0.5 ? -1 : 1) * (250 + Math.random() * 350);
+    b.vy = -500 - Math.random() * 400;
+    this.sound.kickout(b.x);
   }
 
   private onDrain(): void {
@@ -839,7 +882,7 @@ export class Game {
         if (!this.cooled(id, 0.06)) continue;
         const i = Number(id.slice(6));
         this.flash(id, 0.18);
-        this.sound.bumper(BUMPERS[i].x);
+        this.sound.bumper(this.layout.bumpers[i].x);
         this.stats.bumpers++;
         this.add(this.mode?.def.id === 'temple' ? 3000 : 1000);
         this.modeShot('bumper');
@@ -874,7 +917,7 @@ export class Game {
     const seg = this.parts.drops[i];
     if (!seg.enabled) return;
     seg.enabled = false;
-    this.sound.dropTarget(DROPS[i].x);
+    this.sound.dropTarget(this.layout.drops[i].x);
     this.flash(`drop${i}`, 0.4);
     this.stats.targets++;
     this.add(2500);
@@ -896,16 +939,11 @@ export class Game {
   private updateDrops(): void {
     if (this.dropResetAt < 0 || this.time < this.dropResetAt) return;
     // Wait until no ball is sitting where the targets pop up.
-    for (const b of this.world.balls) {
-      if (Math.abs(b.y - DROPS[0].y) < 22 && b.x > DROPS[0].x - 30 && b.x < DROPS[2].x + 30) return;
-    }
-    this.resetDrops(true);
-  }
-
-  private resetDrops(withSound: boolean): void {
+    const { drops } = this.layout;
+    for (const b of this.world.balls) if (drops.some((d) => Math.hypot(b.x - d.x, b.y - d.y) < 36)) return;
     for (const d of this.parts.drops) d.enabled = true;
     this.dropResetAt = -1;
-    if (withSound) this.sound.dropReset(DROPS[1].x);
+    this.sound.dropReset(drops[1].x);
   }
 
   private standHit(i: number, x: number): void {

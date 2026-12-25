@@ -7,25 +7,26 @@ import type { Ball, Flipper } from './physics';
 import { Dmd } from './dmd';
 import { type Ctx, facets, hgrad, mix, poly, rng, shade, vgrad } from './paint';
 import { type Dust, SCENES, SCENE_H, SCENE_ORDER, type Scene } from './scenes';
+import type { Layout, Mark, Pt } from './layouts';
 import {
   ARC,
-  BOULDER_Y,
-  BUMPERS,
-  DROPS,
-  LANE_GUIDES,
+  FRAME_POSTS,
+  GATES,
+  LANE_Y,
   PLUNGER,
-  RAMP_AXIS,
   ROLLOVERS,
-  SCOOP,
+  SCOOP_R,
   SHOOTER_X,
   SLING_L,
   SLING_R,
   SPINNER,
-  STANDUPS,
   TABLE_H,
   TABLE_W,
-  TOP_LANES,
-  wallPolylines,
+  frameWalls,
+  laneGuides,
+  layoutPosts,
+  layoutWalls,
+  standups,
 } from './table';
 
 export const PANEL_H = 160;
@@ -40,6 +41,8 @@ const CX = 280;
 const SUN = { x: CX, y: 765 };
 const FADE_SECS = 0.9;
 const ATTRACT_SCENE_SECS = 8;
+/** How long the table takes to change shape for a new ball. */
+const MORPH_SECS = 1.1;
 
 /** How much each painting is darkened under the lights, and toward which
  *  shadow colour, so the inserts stay readable without greying the art. */
@@ -64,6 +67,18 @@ interface Layer {
   img: HTMLCanvasElement;
   /** Pixels per logical unit. */
   k: number;
+  /** Top left corner, in table units. */
+  x: number;
+  y: number;
+}
+
+/** The painted parts of one layout. */
+interface LayoutArt {
+  layout: Layout;
+  /** On the playfield: walls, posts, lane guides and signs. */
+  pieces: Layer;
+  /** Above the ball: the mine-cart ramp. */
+  ramp: Layer;
 }
 
 const hash = (n: number): number => {
@@ -79,8 +94,13 @@ export class Renderer {
   private oy = 0;
   private vw = 0;
   private vh = 0;
+  /** Cabinet and fixed parts: the same for every layout. */
   private parts: Layer | null = null;
-  private overlay: Layer | null = null;
+  private apron: Layer | null = null;
+  private art: LayoutArt | null = null;
+  private oldArt: LayoutArt | null = null;
+  /** 0..1 while the table changes from the old layout to the new one. */
+  private morph = 1;
   private field = new Map<string, Layer>();
   private wide = new Map<string, Layer>();
   /** Scenes painted for an earlier window size: shown stretched until repainted. */
@@ -125,21 +145,49 @@ export class Renderer {
     this.rebuildAt = 0;
     for (const id of this.field.keys()) this.stale.add(id);
     this.sprites.clear();
-    this.parts = this.tableLayer(this.scale * this.dpr, (c) => this.drawFixedParts(c));
-    this.overlay = this.tableLayer(this.scale * this.dpr, (c) => this.drawOverlay(c));
+    const k = this.scale * this.dpr;
+    this.parts = this.tableLayer(k, (c) => this.drawFixedParts(c));
+    this.apron = this.tableLayer(k, (c) => this.drawApron(c), 0, 1020);
+    this.art = this.paintLayout(this.game.layout);
+    this.oldArt = null;
+    this.morph = 1;
     this.paintScene(this.scene);
     // An adventure can end with the ball in play: have home ready for it.
     this.paintScene('home');
   }
 
-  private tableLayer(k: number, fn: (c: Ctx) => void): Layer {
+  /** A cached picture of the table, or of the part of it inside the given box. */
+  private tableLayer(k: number, fn: (c: Ctx) => void, x0 = 0, y0 = 0, x1 = TABLE_W, y1 = TABLE_H): Layer {
+    // Whole pixels, so the picture lands exactly where it was painted.
+    const px = Math.floor(x0 * k);
+    const py = Math.floor(y0 * k);
     const img = document.createElement('canvas');
-    img.width = Math.ceil(TABLE_W * k);
-    img.height = Math.ceil(TABLE_H * k);
+    img.width = Math.ceil(x1 * k) - px;
+    img.height = Math.ceil(y1 * k) - py;
     const g = img.getContext('2d')!;
-    g.setTransform(k, 0, 0, k, 0, 0);
+    g.setTransform(k, 0, 0, k, -px, -py);
     fn(g);
-    return { img, k };
+    return { img, k, x: px / k, y: py / k };
+  }
+
+  private paintLayout(l: Layout): LayoutArt {
+    const k = this.scale * this.dpr;
+    return {
+      layout: l,
+      pieces: this.tableLayer(k, (c) => this.drawPieces(c, l), 50, 90, 510, 720),
+      ramp: this.tableLayer(k, (c) => this.drawRamp(c, l), 30, 170, 530, 820),
+    };
+  }
+
+  /** Follow the game to the next layout: the old parts sink, the new ones rise. */
+  private updateLayout(dt: number): void {
+    if (this.art && this.art.layout !== this.game.layout) {
+      this.oldArt = this.art;
+      this.art = this.paintLayout(this.game.layout);
+      this.morph = 0;
+    }
+    this.morph = Math.min(1, this.morph + dt / MORPH_SECS);
+    if (this.morph >= 1) this.oldArt = null;
   }
 
   /** Paint a scene's two versions, unless they are cached at this size. */
@@ -187,7 +235,7 @@ export class Renderer {
     // On a phone only thin bars show above and below: keep them quiet.
     c.fillStyle = this.ox < 60 ? 'rgba(6,3,10,0.6)' : 'rgba(6,3,10,0.14)';
     c.fillRect(0, 0, this.vw, this.vh);
-    this.wide.set(id, { img, k: q });
+    this.wide.set(id, { img, k: q, x: 0, y: 0 });
   }
 
   /** The scene that fits what is happening on the table. */
@@ -268,23 +316,13 @@ export class Renderer {
     // Panels that lift the insert groups off the painting.
     this.panel(c, 205, 884, 150, 46, 10);
     this.panel(c, 224, 943, 112, 44, 10);
-    this.panel(c, 128, 425, 72, 26, 9);
     this.label(c, 'BONUS X', CX, 921, 9);
     this.label(c, 'SHOOT AGAIN', CX, 979, 8);
-    this.plaque(c, 'IDOL LOCK', 164, 417, 8, 0);
-    this.plaque(c, 'SNAKE PIT', CX, 588, 10, 0);
-    this.plaque(c, 'IDOL', SCOOP.x + 24, SCOOP.y + 40, 9, 0);
-    this.plaque(c, 'MINE CART', 401, 500, 9, Math.atan2(RAMP_AXIS.dy, RAMP_AXIS.dx));
     this.plaque(c, 'ORBIT', 41, 520, 8, -Math.PI / 2);
-    this.plaque(c, 'ORBIT', 519, 470, 8, Math.PI / 2);
+    this.plaque(c, 'ORBIT', 519, 520, 8, Math.PI / 2);
     this.plaque(c, 'KICKBACK', 39, 994, 7, -Math.PI / 2);
 
-    // Rollover wires.
-    const wires: [number, number][] = [...Object.values(ROLLOVERS).map((o): [number, number] => [o.x, o.y]), ...TOP_LANES.map((l): [number, number] => [l.x, l.y])];
-    for (const [x, y] of wires) {
-      this.stroke(c, [[x, y - 9], [x, y + 9]], 'rgba(0,0,0,0.7)', 5);
-      this.stroke(c, [[x, y - 9], [x, y + 9]], '#e8ecf2', 2.2);
-    }
+    for (const o of Object.values(ROLLOVERS)) this.wire(c, o.x, o.y);
 
     // Cabinet around the playfield.
     c.save();
@@ -341,13 +379,39 @@ export class Renderer {
     }
     c.restore();
 
+    // The outer arch is polished steel, the other rails brass.
+    frameWalls().forEach((line, i) => this.rail(c, line, i === 0));
+    for (const [x, y] of FRAME_POSTS) this.post(c, x, y);
+
+    for (const sling of [SLING_L, SLING_R]) this.drawSlingPlastic(c, sling);
+
+    // One-way flaps.
+    for (const { a, b } of GATES) {
+      this.stroke(c, [a, b], 'rgba(0,0,0,0.5)', 5, 2, 4);
+      this.stroke(c, [a, b], '#8f98a8', 4);
+      this.stroke(c, [a, b], '#ffffff', 1.2, 0, -1);
+    }
+  }
+
+  /** The parts that move from layout to layout, up to the height of the ball. */
+  private drawPieces(c: Ctx, l: Layout): void {
+    const { signs } = l;
+    const sign = (text: string, m: Mark, size: number) => this.plaque(c, text, m.x, m.y, size, m.angle);
+    const [lx, ly] = signs.locks;
+    this.panel(c, lx - 36, ly - 13, 72, 26, 9);
+    this.plaque(c, 'IDOL LOCK', lx, ly - 21, 8, 0);
+    sign('SNAKE PIT', signs.drops, 10);
+    sign('IDOL', signs.scoop, 9);
+    sign('MINE CART', signs.ramp, 9);
+    for (const x of l.lanes) this.wire(c, x, LANE_Y);
+
     // Lane guides at the top.
-    for (const x of LANE_GUIDES) {
-      const l: [number, number][] = [[x, 108], [x, 182]];
-      this.stroke(c, l, 'rgba(0,0,0,0.55)', 13, 2, 4);
-      this.stroke(c, l, '#6a430f', 11);
-      this.stroke(c, l, '#e0ab4a', 8);
-      this.stroke(c, l, '#fff0c0', 2, -2, 0);
+    for (const x of laneGuides(l)) {
+      const g: Pt[] = [[x, 108], [x, 182]];
+      this.stroke(c, g, 'rgba(0,0,0,0.55)', 13, 2, 4);
+      this.stroke(c, g, '#6a430f', 11);
+      this.stroke(c, g, '#e0ab4a', 8);
+      this.stroke(c, g, '#fff0c0', 2, -2, 0);
       for (const y of [112, 178]) {
         c.fillStyle = '#3a2208';
         c.beginPath();
@@ -356,38 +420,38 @@ export class Renderer {
       }
     }
 
-    // Walls: brass rails; the outer arch is polished steel.
-    wallPolylines().forEach((line, i) => {
-      const steel = i === 0;
-      this.stroke(c, line, 'rgba(0,0,0,0.5)', 12, 4, 6);
-      this.stroke(c, line, steel ? '#23262e' : '#3a2008', 10);
-      this.stroke(c, line, steel ? '#8c95a6' : '#a8712a', 7);
-      this.stroke(c, line, steel ? '#cdd5e2' : '#e6b356', 3.6, -0.8, -0.8);
-      this.stroke(c, line, steel ? '#ffffff' : '#fff1c4', 1.3, -1.6, -1.6);
-    });
+    for (const line of layoutWalls(l)) this.rail(c, line, false);
+    for (const [x, y] of layoutPosts(l)) this.post(c, x, y);
+  }
 
-    // Rubber posts with steel caps.
-    for (const p of this.game.parts.world.circs) {
-      if (p.id !== 'post') continue;
-      shade(c, p.x + 3, p.y + 5, p.r + 6, 0.6);
-      c.fillStyle = '#7a1710';
-      c.beginPath();
-      c.arc(p.x, p.y, p.r, 0, TAU);
-      c.fill();
-      c.strokeStyle = '#ff7a5c';
-      c.lineWidth = 1;
-      c.beginPath();
-      c.arc(p.x, p.y, p.r - 1, Math.PI * 0.9, Math.PI * 1.7);
-      c.stroke();
-      this.cap(c, p.x, p.y, p.r * 0.55);
-    }
+  /** Rollover wire. */
+  private wire(c: Ctx, x: number, y: number): void {
+    this.stroke(c, [[x, y - 9], [x, y + 9]], 'rgba(0,0,0,0.7)', 5);
+    this.stroke(c, [[x, y - 9], [x, y + 9]], '#e8ecf2', 2.2);
+  }
 
-    for (const sling of [SLING_L, SLING_R]) this.drawSlingPlastic(c, sling);
+  private rail(c: Ctx, line: Pt[], steel: boolean): void {
+    this.stroke(c, line, 'rgba(0,0,0,0.5)', 12, 4, 6);
+    this.stroke(c, line, steel ? '#23262e' : '#3a2008', 10);
+    this.stroke(c, line, steel ? '#8c95a6' : '#a8712a', 7);
+    this.stroke(c, line, steel ? '#cdd5e2' : '#e6b356', 3.6, -0.8, -0.8);
+    this.stroke(c, line, steel ? '#ffffff' : '#fff1c4', 1.3, -1.6, -1.6);
+  }
 
-    // Shooter-lane gate.
-    this.stroke(c, [[580, 315], [SHOOTER_X, 345]], 'rgba(0,0,0,0.5)', 5, 2, 4);
-    this.stroke(c, [[580, 315], [SHOOTER_X, 345]], '#8f98a8', 4);
-    this.stroke(c, [[580, 315], [SHOOTER_X, 345]], '#ffffff', 1.2, 0, -1);
+  /** Rubber post with a steel cap. */
+  private post(c: Ctx, x: number, y: number): void {
+    const r = 7;
+    shade(c, x + 3, y + 5, r + 6, 0.6);
+    c.fillStyle = '#7a1710';
+    c.beginPath();
+    c.arc(x, y, r, 0, TAU);
+    c.fill();
+    c.strokeStyle = '#ff7a5c';
+    c.lineWidth = 1;
+    c.beginPath();
+    c.arc(x, y, r - 1, Math.PI * 0.9, Math.PI * 1.7);
+    c.stroke();
+    this.cap(c, x, y, r * 0.55);
   }
 
   /** Domed steel cap. */
@@ -596,8 +660,9 @@ export class Renderer {
 
   // ---------- ramp and apron ----------
 
-  private drawOverlay(c: Ctx): void {
-    const pts = this.game.rampPath.pts;
+  private drawRamp(c: Ctx, l: Layout): void {
+    const { axis } = l;
+    const { pts } = l.track;
     const off = (d: number) =>
       pts.map(([x, y], i): [number, number] => {
         const a = pts[Math.max(0, i - 1)];
@@ -636,8 +701,8 @@ export class Renderer {
     }
     // Entrance flap with chevrons.
     c.save();
-    c.translate(RAMP_AXIS.mx + RAMP_AXIS.dx * 96, RAMP_AXIS.my + RAMP_AXIS.dy * 96);
-    c.rotate(Math.atan2(RAMP_AXIS.dy, RAMP_AXIS.dx) + Math.PI / 2);
+    c.translate(axis.mx + axis.dx * (axis.len - 26), axis.my + axis.dy * (axis.len - 26));
+    c.rotate(Math.atan2(axis.dy, axis.dx) + Math.PI / 2);
     c.fillStyle = vgrad(c, -7, 8, [[0, '#ffffff'], [0.3, '#b9c2d2'], [1, '#5f687a']]);
     c.fillRect(-25, -7, 50, 15);
     c.fillStyle = '#d2442e';
@@ -646,8 +711,10 @@ export class Renderer {
       c.fill();
     }
     c.restore();
+  }
 
-    // Apron: carved slabs with a key cap for each flipper.
+  /** Carved slabs at the bottom with a key cap for each flipper. */
+  private drawApron(c: Ctx): void {
     const apron = (side: 1 | -1, title: string, key: string) => {
       const X = (x: number) => CX - side * (CX - x);
       const shape: [number, number][] = [[X(16), 1030], [X(150), 1030], [X(232), 1076], [X(232), 1104], [X(16), 1104]];
@@ -727,7 +794,7 @@ export class Renderer {
     if (a <= 0.01) return;
     c.save();
     c.globalCompositeOperation = 'lighter';
-    c.globalAlpha = Math.min(1, a);
+    c.globalAlpha *= Math.min(1, a);
     c.drawImage(this.glowSprite(rgb), x - r, y - r, r * 2, r * 2);
     c.restore();
   }
@@ -804,7 +871,7 @@ export class Renderer {
     }
   }
 
-  private arrow(c: Ctx, x: number, y: number, angle: number, rgb: string, on: number): void {
+  private arrow(c: Ctx, { x, y, angle }: Mark, rgb: string, on: number): void {
     const art = (lit: boolean) => (q: Ctx) => {
       const shape = (g: number) => poly(q, [[20 + g * 1.4, 0], [-3, -14 - g], [-3, -6 - g * 0.6], [-17 - g, -6 - g * 0.6], [-17 - g, 6 + g * 0.6], [-3, 6 + g * 0.6], [-3, 14 + g]]);
       shape(3);
@@ -887,14 +954,15 @@ export class Renderer {
     const dt = Math.min(0.1, Math.max(0, t - this.lastT));
     this.lastT = t;
     this.updateScene(t, dt);
+    this.updateLayout(dt);
 
     const c = this.ctx;
     const g = this.game;
-    const { parts, overlay } = this;
+    const { parts, apron, art, oldArt } = this;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.fillStyle = '#0b0705';
     c.fillRect(0, 0, this.canvas.width, this.canvas.height);
-    if (!parts || !overlay) return;
+    if (!parts || !apron || !art) return;
 
     const sc = SCENES[this.scene];
     const k = this.scale * this.dpr;
@@ -910,7 +978,7 @@ export class Renderer {
     const put = (l: Layer | undefined, a = 1) => {
       if (!l || a <= 0) return;
       c.globalAlpha = a;
-      c.drawImage(l.img, 0, 0, l.img.width / l.k, l.img.height / l.k);
+      c.drawImage(l.img, l.x, l.y, l.img.width / l.k, l.img.height / l.k);
       c.globalAlpha = 1;
     };
     // Nothing on the table may draw outside the cabinet.
@@ -929,16 +997,28 @@ export class Renderer {
     c.restore();
     if (g.multiball) this.drawBeams(c, t, sc.accent);
     put(parts);
+    // For a new ball the old layout sinks away before the next one rises.
+    const sink = Math.max(0, 1 - this.morph * 2.2);
+    const rise = Math.min(1, Math.max(0, (this.morph - 0.4) / 0.6));
+    if (oldArt) put(oldArt.pieces, sink);
+    put(art.pieces, rise);
 
     const blink = (hz: number) => (Math.floor(t * hz) % 2 === 0 ? 1 : 0.12);
     this.drawInserts(c, blink);
+    this.drawMechanisms(c);
+    c.globalAlpha = rise;
+    this.drawShotLights(c, blink);
     this.drawToys(c, t);
+    c.globalAlpha = 1;
+    if (rise < 1 && !this.calm.matches) this.drawDust(c, art.layout, rise);
     for (const f of g.world.flippers) this.drawFlipper(c, f);
     this.drawBoulder(c);
     const riding = new Set(g.riders.map((r) => r.ball));
     for (const b of g.world.balls) if (!riding.has(b)) this.drawBall(c, b, sc.accent, b.held ? 0.6 : 1);
 
-    put(overlay);
+    if (oldArt) put(oldArt.ramp, sink);
+    put(art.ramp, rise);
+    put(apron);
     for (const [f, x, text] of [
       [g.parts.flipL, 82, 'L SHIFT'],
       [g.parts.flipR, 2 * CX - 82, 'R SHIFT'],
@@ -1064,15 +1144,6 @@ export class Renderer {
     const g = this.game;
     const m = g.mode;
     const shots = m?.def.shots ?? [];
-    const plunging = g.ballOnPlunger() !== null;
-
-    // A-R-K top lanes.
-    TOP_LANES.forEach((ln, i) => {
-      let on = g.lanes[i] ? 1 : 0;
-      if (g.skillLane === i && plunging) on = blink(4);
-      on = Math.max(on, g.flashAmt(`lane${i}`) * 2);
-      this.insert(c, ln.x, 124, 11, '255,190,70', on, 'ARK'[i]);
-    });
 
     // Bonus multiplier row.
     for (let i = 0; i < 5; i++) this.insert(c, 224 + i * 28, 901, 9, '255,130,50', g.bonusX >= i + 2 ? 1 : 0, `${i + 2}`);
@@ -1092,6 +1163,32 @@ export class Renderer {
     const eyes = m?.def.id === 'grail' ? blink(6) : g.modesDone.size >= MODES.length ? blink(2) : 0;
     for (const s of [-1, 1]) this.drawGlow(c, SUN.x + s * 20, SUN.y - 10, 26, '255,40,30', eyes);
 
+    // Orbit arrows, aimed along the natural shot from each flipper.
+    const orbitOn = shots.includes('orbit') ? blink(4) : 0;
+    this.arrow(c, { x: 116, y: 712, angle: -2.21 }, '255,225,110', Math.max(orbitOn, g.flashAmt('orbitL')));
+    this.arrow(c, { x: 444, y: 712, angle: -0.93 }, '255,225,110', Math.max(orbitOn, g.flashAmt('orbitR')));
+
+    // Kickback and lane rollovers.
+    this.insert(c, 39, 948, 8, '255,70,50', g.kickback ? (g.flashAmt('kickback') ? blink(10) : 1) : 0);
+    for (const [key, ro] of Object.entries(ROLLOVERS)) this.insert(c, ro.x, ro.y + 26, 6, '255,240,200', g.flashAmt(key) * 2);
+  }
+
+  /** The lights that belong to a layout: top lanes, shots, locks and H-A-T. */
+  private drawShotLights(c: Ctx, blink: (hz: number) => number): void {
+    const g = this.game;
+    const l = g.layout;
+    const m = g.mode;
+    const shots = m?.def.shots ?? [];
+    const plunging = g.ballOnPlunger() !== null;
+
+    // A-R-K top lanes.
+    l.lanes.forEach((x, i) => {
+      let on = g.lanes[i] ? 1 : 0;
+      if (g.skillLane === i && plunging) on = blink(4);
+      on = Math.max(on, g.flashAmt(`lane${i}`) * 2);
+      this.insert(c, x, 124, 11, '255,190,70', on, 'ARK'[i]);
+    });
+
     // Shot arrows.
     let rampOn = 0;
     let rampRgb = '255,225,110';
@@ -1099,11 +1196,9 @@ export class Renderer {
       rampOn = blink(6);
       rampRgb = '255,70,50';
     } else if (shots.includes('ramp')) rampOn = blink(4);
-    this.arrow(c, RAMP_AXIS.mx - RAMP_AXIS.dx * 44, RAMP_AXIS.my - RAMP_AXIS.dy * 44, Math.atan2(RAMP_AXIS.dy, RAMP_AXIS.dx), rampRgb, Math.max(rampOn, g.flashAmt('ramp')));
-
-    const orbitOn = shots.includes('orbit') ? blink(4) : 0;
-    this.arrow(c, 128, 626, -2.5, '255,225,110', Math.max(orbitOn, g.flashAmt('orbitL')));
-    this.arrow(c, 468, 680, -0.95, '255,225,110', Math.max(orbitOn, g.flashAmt('orbitR')));
+    const { mx, my, dx, dy } = l.axis;
+    const at = l.ramp.light ?? -44;
+    this.arrow(c, { x: mx + dx * at, y: my + dy * at, angle: Math.atan2(dy, dx) }, rampRgb, Math.max(rampOn, g.flashAmt('ramp')));
 
     let scoopOn = 0;
     let scoopRgb = '110,215,255';
@@ -1118,24 +1213,25 @@ export class Renderer {
       scoopRgb = '80,170,255';
     } else if (!m && !g.multiball && g.phase === 'play') scoopOn = 0.25 + 0.75 * blink(1.5);
     else if (shots.includes('scoop')) scoopOn = blink(4);
-    this.arrow(c, 172, 548, -2.17, scoopRgb, Math.max(scoopOn, g.flashAmt('scoop')));
+    this.arrow(c, l.arrows.scoop, scoopRgb, Math.max(scoopOn, g.flashAmt('scoop')));
 
     // Idol lock lights.
-    for (let i = 0; i < 3; i++) this.insert(c, 142 + i * 22, 438, 7, '80,170,255', g.locked > i || g.multiball ? 1 : 0);
+    for (let i = 0; i < 3; i++) this.insert(c, l.signs.locks[0] + (i - 1) * 22, l.signs.locks[1], 7, '80,170,255', g.locked > i || g.multiball ? 1 : 0);
 
-    this.arrow(c, CX, 628, -Math.PI / 2, '120,255,120', shots.includes('drop') ? blink(4) : 0);
+    this.arrow(c, l.arrows.drops, '120,255,120', shots.includes('drop') ? blink(4) : 0);
 
-    // H-A-T standup lights.
-    STANDUPS.forEach((s, i) => {
-      this.insert(c, (s.ax + s.bx) / 2 + 16, (s.ay + s.by) / 2 + 17, 8, '255,210,60', g.hat[i] ? 1 : g.flashAmt(`stand${i}`) * 2, 'HAT'[i]);
+    // H-A-T standup lights, on the side the player shoots from.
+    const { a, b } = l.stand;
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const nx = -(b[1] - a[1]) / len;
+    const ny = (b[0] - a[0]) / len;
+    standups(l).forEach((s, i) => {
+      this.insert(c, (s.ax + s.bx) / 2 + nx * 23, (s.ay + s.by) / 2 + ny * 23, 8, '255,210,60', g.hat[i] ? 1 : g.flashAmt(`stand${i}`) * 2, 'HAT'[i]);
     });
-
-    // Kickback and lane rollovers.
-    this.insert(c, 39, 948, 8, '255,70,50', g.kickback ? (g.flashAmt('kickback') ? blink(10) : 1) : 0);
-    for (const [key, ro] of Object.entries(ROLLOVERS)) this.insert(c, ro.x, ro.y + 26, 6, '255,240,200', g.flashAmt(key) * 2);
   }
 
-  private drawToys(c: Ctx, t: number): void {
+  /** Moving parts that are the same in every layout: slingshots and spinner. */
+  private drawMechanisms(c: Ctx): void {
     const g = this.game;
 
     // Slingshot rubbers bulge when they fire.
@@ -1164,6 +1260,19 @@ export class Renderer {
       }
       if (fl > 0) this.drawGlow(c, mx, my, 70, '255,140,70', fl);
     }
+
+    // Spinner.
+    const y = SPINNER.y;
+    this.stroke(c, [[SPINNER.x0 + 3, y], [SPINNER.x1 - 3, y]], '#d8dee8', 2);
+    const h = Math.cos(g.spinnerAngle) * 11;
+    const hh = Math.max(1.6, Math.abs(h));
+    c.fillStyle = vgrad(c, y - hh / 2, y + hh / 2, h > 0 ? [[0, '#fff2b4'], [1, '#c08a2c']] : [[0, '#c23a2c'], [1, '#6a140e']]);
+    c.fillRect(SPINNER.x0 + 5, y - hh / 2, SPINNER.x1 - SPINNER.x0 - 10, hh);
+    if (Math.abs(g.spinnerVel) > 3) this.drawGlow(c, 41, y, 40, '255,220,120', 0.5);
+  }
+
+  private drawToys(c: Ctx, t: number): void {
+    const g = this.game;
 
     // Pop bumpers: sun-disc caps over a ring of red glass.
     const bumper = (lit: boolean) => (q: Ctx) => {
@@ -1215,7 +1324,7 @@ export class Renderer {
     };
     const offS = this.sprite('bump0', 82, 82, bumper(false));
     const onS = this.sprite('bump1', 82, 82, bumper(true));
-    BUMPERS.forEach((bp, i) => {
+    g.layout.bumpers.forEach((bp, i) => {
       const fl = Math.min(1, g.flashAmt(`bumper${i}`) / 0.18);
       this.stamp(c, offS, bp.x, bp.y, 82, 82);
       this.stamp(c, onS, bp.x, bp.y, 82, 82, fl);
@@ -1260,22 +1369,26 @@ export class Renderer {
       q.fillStyle = '#d02a1c';
       q.fillRect(8.4, -5.2, 1.5, 1.5);
     });
-    DROPS.forEach((d, i) => {
-      if (g.parts.drops[i].enabled) this.stamp(c, tablet, d.x, d.y, 40, 30);
+    g.layout.drops.forEach((d, i) => {
+      c.save();
+      c.translate(d.x, d.y);
+      c.rotate(d.angle);
+      if (g.parts.drops[i].enabled) this.stamp(c, tablet, 0, 0, 40, 30);
       else {
         c.fillStyle = '#060304';
         c.beginPath();
-        c.roundRect(d.x - 14, d.y - 3.5, 28, 7, 3);
+        c.roundRect(-14, -3.5, 28, 7, 3);
         c.fill();
         c.strokeStyle = 'rgba(224,171,74,0.5)';
         c.lineWidth = 1;
         c.stroke();
       }
+      c.restore();
       this.drawGlow(c, d.x, d.y, 40, '120,255,120', g.flashAmt(`drop${i}`) * 2);
     });
 
     // H-A-T standups.
-    STANDUPS.forEach((s, i) => {
+    standups(g.layout).forEach((s, i) => {
       const hit = g.flashAmt(`stand${i}`);
       const l: [number, number][] = [[s.ax, s.ay], [s.bx, s.by]];
       this.stroke(c, l, 'rgba(0,0,0,0.55)', 13, 3, 5);
@@ -1305,35 +1418,42 @@ export class Renderer {
       q.strokeStyle = '#4a2a08';
       q.lineWidth = 1.2;
       q.stroke();
-      const hole = q.createRadialGradient(0, 3, 2, 0, 0, SCOOP.r + 2);
+      const hole = q.createRadialGradient(0, 3, 2, 0, 0, SCOOP_R + 2);
       hole.addColorStop(0, '#000000');
       hole.addColorStop(0.75, '#0c0402');
       hole.addColorStop(1, '#4a1c08');
       q.fillStyle = hole;
       q.beginPath();
-      q.arc(0, 0, SCOOP.r + 1, 0, TAU);
+      q.arc(0, 0, SCOOP_R + 1, 0, TAU);
       q.fill();
       q.fillStyle = '#fff4d4';
       for (let i = 0; i < 12; i++) {
         q.save();
         q.rotate((i / 12) * TAU);
-        poly(q, [[-3, -SCOOP.r - 1], [0, -SCOOP.r + 5], [3, -SCOOP.r - 1]]);
+        poly(q, [[-3, -SCOOP_R - 1], [0, -SCOOP_R + 5], [3, -SCOOP_R - 1]]);
         q.fill();
         q.restore();
       }
     });
-    this.stamp(c, mouth, SCOOP.x, SCOOP.y, 74, 74);
+    const { scoop } = g.layout;
+    this.stamp(c, mouth, scoop.x, scoop.y, 74, 74);
     const waiting = g.phase === 'play' && !g.mode && !g.multiball ? 0.35 : 0;
-    this.drawGlow(c, SCOOP.x, SCOOP.y, 34 + g.flashAmt('scoop') * 40, '255,180,70', waiting + g.flashAmt('scoop'));
+    this.drawGlow(c, scoop.x, scoop.y, 34 + g.flashAmt('scoop') * 40, '255,180,70', waiting + g.flashAmt('scoop'));
 
-    // Spinner.
-    const y = SPINNER.y;
-    this.stroke(c, [[SPINNER.x0 + 3, y], [SPINNER.x1 - 3, y]], '#d8dee8', 2);
-    const h = Math.cos(g.spinnerAngle) * 11;
-    const hh = Math.max(1.6, Math.abs(h));
-    c.fillStyle = vgrad(c, y - hh / 2, y + hh / 2, h > 0 ? [[0, '#fff2b4'], [1, '#c08a2c']] : [[0, '#c23a2c'], [1, '#6a140e']]);
-    c.fillRect(SPINNER.x0 + 5, y - hh / 2, SPINNER.x1 - SPINNER.x0 - 10, hh);
-    if (Math.abs(g.spinnerVel) > 3) this.drawGlow(c, 41, y, 40, '255,220,120', 0.5);
+  }
+
+  /** Stone dust thrown up where the parts of a new layout rise. */
+  private drawDust(c: Ctx, l: Layout, rise: number): void {
+    const { mouth, end } = l.ramp;
+    const spots: Pt[] = [...l.bumpers, ...l.drops, l.scoop].map((p): Pt => [p.x, p.y]);
+    const a = Math.sin(Math.PI * rise) * 0.5;
+    [...spots, ...mouth, ...end, l.stand.a, l.stand.b].forEach(([x, y], i) => {
+      for (let k = 0; k < 3; k++) {
+        const dir = hash(i * 3 + k) * TAU;
+        const d = (10 + hash(i + k * 17) * 26) * rise;
+        this.drawGlow(c, x + Math.cos(dir) * d, y + Math.sin(dir) * d - rise * 10, 16 + rise * 22, '222,190,140', a);
+      }
+    });
   }
 
   private drawBoulder(c: Ctx): void {
@@ -1362,7 +1482,7 @@ export class Renderer {
       q.lineTo(8, -20);
       q.stroke();
     });
-    shade(c, bo.x + 7, BOULDER_Y + 13, bo.r + 12, 0.8);
+    shade(c, bo.x + 7, bo.y + 13, bo.r + 12, 0.8);
     c.save();
     c.translate(bo.x, bo.y);
     c.rotate(bo.x / bo.r);
@@ -1464,8 +1584,8 @@ export class Renderer {
   }
 
   private drawCart(c: Ctx, b: Ball, s: number, accent: string): void {
-    const pts = this.game.rampPath.pts;
-    const i = Math.min(pts.length - 2, Math.floor((s / this.game.rampPath.length) * (pts.length - 1)));
+    const { pts, length } = this.game.layout.track;
+    const i = Math.min(pts.length - 2, Math.floor((s / length) * (pts.length - 1)));
     const a = Math.atan2(pts[i + 1][1] - pts[i][1], pts[i + 1][0] - pts[i][0]);
     const cart = this.sprite('cart', 54, 54, (q) => {
       shade(q, 6, 9, 26, 0.7);

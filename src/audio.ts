@@ -460,6 +460,22 @@ export class Sound {
   }
 
   /** Boulder hitting the ball or its end stops. */
+  /** Stone grinding on stone as the table takes a new shape. */
+  tableShift(): void {
+    if (!this.ok()) return;
+    const t = this.now;
+    this.noise(this.sfx, t, { type: 'lowpass', f: 170, f1: 420, gain: 0.55, attack: 0.12, decay: 0.8, brown: true });
+    this.noise(this.sfx, t + 0.05, { f: 700, f1: 260, q: 1.4, gain: 0.1, attack: 0.1, decay: 0.7 });
+    for (const [at, x] of [
+      [0.5, 170],
+      [0.66, 390],
+      [0.84, 280],
+    ]) {
+      const d = this.pan(x, this.sfx);
+      this.tone(d, t + at, { f: 78, f1: 34, gain: 0.6, decay: 0.2 });
+      this.noise(d, t + at, { type: 'lowpass', f: 320, gain: 0.4, decay: 0.12, brown: true });
+    }
+  }
   boulderThud(x: number): void {
     if (!this.ok()) return;
     const t = this.now;

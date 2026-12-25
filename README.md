@@ -24,14 +24,27 @@ Too many nudges → **DANGER** warnings → **TILT** (you lose your flippers and
 
 Each adventure repaints the table and the backdrop around it: a jungle pyramid at sunset, a torch-lit treasure hall, a boulder cave, a cobra crypt, a crystal mine over lava, and a desert canyon for the Grail Quest. The dot-matrix display plays a matching animation behind the score. If your system asks for reduced motion, the shaking, flickering and drifting dust are turned off.
 
+## The layouts
+
+The playfield changes shape with **every new ball**. There are eight layouts, dealt in shuffled order, so you see them all before any comes round again. The display shows the name of the one you are on.
+
+| Layout | Its mirror image | What is different |
+|---|---|---|
+| The Golden Temple | The Mirror Tomb | Snakes in a row at the centre, mine cart on one side, idol on the other |
+| The Serpent Cavern | The Buried Shrine | Mine cart up the middle, snakes on a slanted bank |
+| The Lost Mine | The River of Gold | Steep mine cart off centre, bumpers and idol together |
+| The Hidden Well | The Forgotten Ruins | Idol in the centre behind a guard of three scattered snakes, four bumpers |
+
+A ball that is saved, and the extra balls of a multiball, stay on the same layout. Your score, locked idols and finished adventures carry over. The flippers, slingshots, outer lanes and shooter lane never move.
+
 ## The table
 
 - **A-R-K top lanes**: light all three to raise the bonus multiplier (up to 6×). Flipper buttons rotate the lit lanes. A plunge into the blinking lane is a **Skill Shot**.
 - **Idol pop bumpers**, **slingshots**, and a **spinner** in the left orbit.
 - **Snake Pit drop targets**: clear the bank to light **Idol Lock** at the scoop.
 - **H-A-T standups**: complete them to re-light the left-outlane **kickback**.
-- **Mine Cart ramp**: needs a firm shot. Weak shots roll back down. The ball rides a cart over the track to the left inlane.
-- **Left/right orbits** loop around the top of the table. Back-to-back major shots score **combos**.
+- **Mine Cart ramp**: needs a firm shot. Weak shots roll back down. The ball rides a cart over the track and down to a flipper.
+- **Left/right orbits** loop around the top of the table: shoot across from the opposite flipper, up through the one-way flap. Back-to-back major shots score **combos**.
 - **Idol scoop** starts the adventures:
   - *Raid the Temple*: ramp ×3 (bumpers worth more)
   - *Boulder Run*: orbits ×3 while a boulder rolls across the table
@@ -74,7 +87,7 @@ The app runs full-screen, portrait-locked, and keeps the screen awake.
 ## Development
 
 ```bash
-npm test          # physics + a bot that plays full games looking for stuck/escaped balls
+npm test          # physics, rules, a bot that plays full games, and every shot on every layout
 npm run typecheck
 npm run build     # dist/ (web + Capacitor)
 npm run icons     # repaint the app icons (first: npm i --no-save playwright && npx playwright install chromium)
@@ -83,7 +96,8 @@ npm run icons     # repaint the app icons (first: npm i --no-save playwright && 
 | File | What it does |
 |---|---|
 | `src/physics.ts` | Ball vs capsule walls, circles, kinematic obstacles, tapered rotating flippers (surface-velocity impulses), ball-ball; adaptive sub-stepping so nothing tunnels |
-| `src/table.ts` | Table geometry (600 × 1100 units ≈ mm) |
+| `src/table.ts` | The parts of the table that never move (600 × 1100 units ≈ mm), and building a layout into walls and targets |
+| `src/layouts.ts` | The eight layouts. To add one, describe where its parts go; the tests then check that no ball gets stuck and every shot can be made |
 | `src/game.ts` | Rules: modes, locks, multiball, jackpots, bonus, ball save, tilt |
 | `src/audio.ts` | Synthesized sounds, cabinet reverb, rolling-ball noise, original march score, voice callouts |
 | `src/render.ts`, `src/dmd.ts` | Canvas table art, lights, toys, ramp overlay, 128×32 dot-matrix display |
