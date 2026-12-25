@@ -13,7 +13,7 @@ An adventure-archaeologist pinball table (whips, idols, snake pits, rolling boul
 | `Right Shift` (also `→`, `Right Ctrl`) | Right flipper |
 | Hold `Right Shift`, `Space`, `↓` or `Enter` | Pull the plunger; let go to launch (longer hold = harder plunge) |
 | `Z` · `/` · `↑` | Nudge left, right, forward |
-| `P` or `Esc` | Pause and settings (`↑` `↓` to choose, `Enter` to select) |
+| `P` or `Esc` | Pause and settings (`↑` `↓` to choose, `Enter` to select). The game also pauses if you switch to another window |
 | `M` | Music on/off |
 
 The keyboard is the only control. The game does not use the camera, microphone, motion sensors, touch or gestures, and tapping the table does nothing.
@@ -94,7 +94,7 @@ npm run icons     # repaint the app icons (first: npm i --no-save playwright && 
 
 ## Security notes
 
-- The built page carries a Content-Security-Policy that only lets it run and load its own files. The game makes no network calls and stores only settings and high scores, on the device.
+- The built page carries a Content-Security-Policy that only lets it run and load its own files. The game makes no network calls. It stores only settings and high scores, on the device; an Android phone's own backup may include them.
 - The Android app refuses camera, microphone, location and file-picker requests.
 - `npm run dev` listens on this computer only. Avoid `--host` on Wi-Fi you don't control: development servers are not built to face a network.
 - The APK from the workflow is a **debug** build for trying the game out. To share it more widely, build a release version signed with your own key, and keep that key out of the repository.

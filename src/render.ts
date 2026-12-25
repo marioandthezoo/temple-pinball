@@ -83,6 +83,8 @@ export class Renderer {
   private overlay: Layer | null = null;
   private field = new Map<string, Layer>();
   private wide = new Map<string, Layer>();
+  /** Scenes painted for an earlier window size: shown stretched until repainted. */
+  private stale = new Set<string>();
   private sprites = new Map<string, HTMLCanvasElement>();
   private glows = new Map<string, HTMLCanvasElement>();
   private dmd = new Dmd();
@@ -121,8 +123,7 @@ export class Renderer {
 
   private rebuild(): void {
     this.rebuildAt = 0;
-    this.field.clear();
-    this.wide.clear();
+    for (const id of this.field.keys()) this.stale.add(id);
     this.sprites.clear();
     this.parts = this.tableLayer(this.scale * this.dpr, (c) => this.drawFixedParts(c));
     this.overlay = this.tableLayer(this.scale * this.dpr, (c) => this.drawOverlay(c));
@@ -139,9 +140,9 @@ export class Renderer {
     return { img, k };
   }
 
-  /** Paint a scene's two versions if they are not cached yet. */
+  /** Paint a scene's two versions, unless they are cached at this size. */
   private paintScene(id: string): void {
-    if (this.field.has(id)) return;
+    if (this.field.has(id) && !this.stale.delete(id)) return;
     const sc = SCENES[id];
     this.field.set(
       id,
@@ -198,7 +199,7 @@ export class Renderer {
   private updateScene(t: number, dt: number): void {
     const want = this.wantedScene(t);
     if (want !== this.scene) {
-      this.paintScene(want);
+      if (!this.field.has(want)) this.paintScene(want);
       this.prevScene = this.scene;
       this.scene = want;
       this.fade = 0;
@@ -206,9 +207,11 @@ export class Renderer {
     this.fade = Math.min(1, this.fade + dt / FADE_SECS);
     // Paint the remaining scenes ahead of time, one at a time, in quiet
     // moments, so an adventure never starts with a hitch.
-    const quiet = this.game.phase !== 'play' || this.game.ballOnPlunger() !== null;
+    const g = this.game;
+    const waiting = g.world.balls.length === 1 && g.ballOnPlunger() !== null && !g.plungerCharging;
+    const quiet = g.phase !== 'play' || waiting;
     if (quiet && this.fade >= 1 && ++this.warmTick % 20 === 0) {
-      const next = SCENE_ORDER.find((id) => !this.field.has(id));
+      const next = SCENE_ORDER.find((id) => !this.field.has(id) || this.stale.has(id));
       if (next) this.paintScene(next);
     }
   }
@@ -823,10 +826,10 @@ export class Renderer {
   }
 
   /** Flickering flames, pulsing crystals and drifting dust, in scene units. */
-  private ambient(c: Ctx, sc: Scene, t: number, half: number, density: number, a: number): void {
+  private ambient(c: Ctx, sc: Scene, t: number, half: number, density: number, a: number, hidden = 0): void {
     const still = this.calm.matches;
     sc.lights.forEach((l, i) => {
-      if (Math.abs(l.x) > half + l.r) return;
+      if (Math.abs(l.x) > half + l.r || Math.abs(l.x) + l.r < hidden) return;
       let v = 0.2;
       if (!still) {
         v =
@@ -871,7 +874,7 @@ export class Renderer {
         v = Math.max(0, Math.sin(t * (1.3 + s * 1.5) + i * 2.3)) ** 6;
         r = 5 + s * 8;
       }
-      this.drawGlow(c, x, y, r, d.rgb, v * a);
+      if (Math.abs(x) + r > hidden) this.drawGlow(c, x, y, r, d.rgb, v * a);
     }
   }
 
@@ -973,8 +976,8 @@ export class Renderer {
     const strips = [
       [0, 0, x0, H],
       [x1, 0, W - x1, H],
-      [x0, 0, x1 - x0, y0],
-      [x0, y1, x1 - x0, H - y1],
+      [0, 0, W, y0],
+      [0, y1, W, H - y1],
     ].filter(([, , w, h]) => w > 6 && h > 6);
     if (!strips.length) return;
     const put = (l: Layer | undefined, a: number) => {
@@ -991,7 +994,9 @@ export class Renderer {
     const s = (this.vh / SCENE_H) * this.dpr;
     c.setTransform(s, 0, 0, s, W / 2, 0);
     const half = this.vw / 2 / (this.vh / SCENE_H);
-    this.ambient(c, sc, t, half, half / 280, this.fade * 0.8);
+    // Skip lights and dust that would end up entirely behind the cabinet.
+    const hidden = (LOGICAL_W / 2) * this.scale * (SCENE_H / this.vh);
+    this.ambient(c, sc, t, half, half / 280, this.fade * 0.8, hidden);
     c.setTransform(1, 0, 0, 1, 0, 0);
   }
 
@@ -1031,7 +1036,7 @@ export class Renderer {
       c.roundRect(o, o, LOGICAL_W - o * 2, PANEL_H - o * 2, 6);
       c.stroke();
     }
-    this.dmd.compose(this.game, t);
+    this.dmd.compose(this.game, t, this.calm.matches);
     const m = c.getTransform();
     const x0 = 14;
     const y0 = 9;
@@ -1336,10 +1341,11 @@ export class Renderer {
       const r = rng(3);
       q.beginPath();
       q.arc(0, 0, bo.r, 0, TAU);
-      q.fillStyle = '#8a6a4c';
+      // Paler than the painted boulder behind it, so the one to dodge stands out.
+      q.fillStyle = '#b4b0a4';
       q.fill();
       q.clip();
-      facets(q, r, 60, (p) => [(p() - 0.5) * 52, (p() - 0.5) * 52], 9, '#d8b48a', '#2a1a10', 0.5);
+      facets(q, r, 60, (p) => [(p() - 0.5) * 52, (p() - 0.5) * 52], 9, '#fffaf0', '#5a5650', 0.4);
       q.strokeStyle = 'rgba(30,14,6,0.75)';
       q.lineWidth = 1.8;
       q.beginPath();
@@ -1363,11 +1369,14 @@ export class Renderer {
     const lit = c.createRadialGradient(bo.x - 9, bo.y - 11, 2, bo.x, bo.y, bo.r);
     lit.addColorStop(0, 'rgba(255,240,205,0.55)');
     lit.addColorStop(0.45, 'rgba(0,0,0,0)');
-    lit.addColorStop(1, 'rgba(10,2,0,0.72)');
+    lit.addColorStop(1, 'rgba(10,2,0,0.4)');
     c.fillStyle = lit;
     c.beginPath();
     c.arc(bo.x, bo.y, bo.r, 0, TAU);
     c.fill();
+    c.strokeStyle = '#ffe9b8';
+    c.lineWidth = 2;
+    c.stroke();
     this.drawGlow(c, bo.x, bo.y, 60, '255,190,110', this.game.flashAmt('boulder') * 2.4);
   }
 

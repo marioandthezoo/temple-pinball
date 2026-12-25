@@ -27,13 +27,19 @@ export class Controls {
   /** Move the menu selection by one, up (-1) or down (1). */
   onMenuMove: (step: 1 | -1) => void = () => {};
 
-  constructor(target: EventTarget = window) {
+  constructor(
+    target: EventTarget = window,
+    private isMac = /Mac/.test(navigator.platform),
+  ) {
     target.addEventListener('keydown', (e) => this.keyDown(e as KeyboardEvent));
     target.addEventListener('keyup', (e) => this.keyUp(e as KeyboardEvent));
     target.addEventListener('blur', () => this.releaseAll());
   }
 
   private keyDown(e: KeyboardEvent): void {
+    // Android turns an Esc press, repeat or release that the page did not
+    // handle into Back, which would leave the app.
+    if (e.code === 'Escape') e.preventDefault();
     // Leave Cmd / Alt shortcuts to the browser. macOS sends no keyup for keys
     // released while Cmd is down, so let go of everything as well.
     if (e.metaKey || e.altKey) {
@@ -49,10 +55,11 @@ export class Controls {
       return;
     }
     this.onAnyKey();
-    // macOS can skip the keyup of one Shift while the other is held; resync.
+    // No Shift is down any more: drop one whose release was never reported.
     if (!e.shiftKey) this.dropShift();
-    // Esc is handled here in full: on Android an unhandled Esc means Back,
-    // which would close the app.
+    // Chrome and Safari on macOS report letting go of one Shift, while the other
+    // is still held, as a second keydown of the key that was released.
+    if (this.isMac && e.code.startsWith('Shift') && this.keys.delete(e.code)) return;
     if (e.code === 'Escape' || (e.code === 'KeyP' && !e.ctrlKey)) {
       e.preventDefault();
       this.onPause();
@@ -71,13 +78,14 @@ export class Controls {
 
   /** Enter and Space are left alone so they press the focused button. */
   private menuKey(e: KeyboardEvent): void {
+    const tab = e.code === 'Tab' && !e.ctrlKey;
     if (e.code === 'Escape' || e.code === 'KeyP') {
       e.preventDefault();
       if (!e.repeat) this.onPause();
-    } else if (e.code === 'ArrowUp' || e.code === 'ShiftLeft') {
+    } else if (e.code === 'ArrowUp' || (tab && e.shiftKey)) {
       e.preventDefault();
       this.onMenuMove(-1);
-    } else if (e.code === 'ArrowDown' || e.code === 'ShiftRight') {
+    } else if (e.code === 'ArrowDown' || tab) {
       e.preventDefault();
       this.onMenuMove(1);
     } else if (e.repeat && (e.code === 'Enter' || e.code === 'Space')) {
@@ -86,6 +94,7 @@ export class Controls {
   }
 
   private keyUp(e: KeyboardEvent): void {
+    if (e.code === 'Escape') e.preventDefault();
     this.keys.delete(e.code);
     if (!e.shiftKey) this.dropShift();
   }

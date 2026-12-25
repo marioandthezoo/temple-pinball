@@ -76,6 +76,10 @@ controls.onMenuMove = (step) => {
   const next = i < 0 ? 0 : (i + step + menuButtons.length) % menuButtons.length;
   menuButtons[next].focus();
 };
+// A click beside the buttons must not lose the keyboard's place in the menu.
+menu.addEventListener('focusout', (e) => {
+  if (paused && document.hasFocus() && !menu.contains(e.relatedTarget as Node | null)) (e.target as HTMLElement).focus();
+});
 menu.addEventListener('click', (e) => {
   const act = (e.target as HTMLElement).closest('button')?.dataset.act;
   if (!act) return;
@@ -91,9 +95,15 @@ menu.addEventListener('click', (e) => {
     applySettings();
   }
 });
+// Without the keyboard nobody can control the ball, so stop the game when the
+// window is hidden or another one takes the keys.
+const pauseWhenAway = (): void => {
+  if (!paused && game.phase !== 'attract') setPaused(true);
+};
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && !paused && game.phase !== 'attract') setPaused(true);
+  if (document.hidden) pauseWhenAway();
 });
+window.addEventListener('blur', pauseWhenAway);
 
 function renderScores(): void {
   scoresEl.replaceChildren(

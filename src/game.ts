@@ -117,6 +117,8 @@ export class Game {
   skillLane = -1;
   plungerPower = 0;
   plungerCharging = false;
+  /** The key press that started the game is still down; it must not pull the plunger. */
+  private startKeyHeld = false;
   riders: RampRider[] = [];
   scoopHold: { ball: Ball; t: number } | null = null;
   autoLaunch = 0;
@@ -199,6 +201,12 @@ export class Game {
   // ---------- game flow ----------
 
   startGame(): void {
+    // "New game" can be chosen in the middle of anything: stop what is running.
+    if (this.boulderOn) this.setBoulder(false);
+    this.sound.cart(false);
+    this.autoLaunch = 0;
+    this.plungerCharging = false;
+    this.startKeyHeld = true;
     this.parts = buildTable();
     this.phase = 'play';
     this.score = 0;
@@ -407,7 +415,8 @@ export class Game {
   private updatePlunger(dt: number, input: Input): void {
     const b = this.ballOnPlunger();
     // Plunger: Space/Enter/↓, or hold the right flipper while a ball sits in the lane.
-    const want = input.plunger || (input.right && !!b);
+    if (!input.plunger) this.startKeyHeld = false;
+    const want = (input.plunger && !this.startKeyHeld) || (input.right && !!b);
     if (want && b) {
       if (!this.plungerCharging) this.plungerPower = 0;
       this.plungerCharging = true;

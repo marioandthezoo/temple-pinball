@@ -59,7 +59,9 @@ function serviceWorker(): Plugin {
         const hash = createHash('sha256');
         const files: string[] = [];
         for (const [name, item] of Object.entries(bundle as unknown as Bundle).sort(([a], [b]) => (a < b ? -1 : 1))) {
-          files.push(`./${name}`);
+          // The page is stored as './': some hosts redirect /index.html there, and
+          // browsers refuse a redirected copy for a page load.
+          files.push(name === 'index.html' ? './' : `./${name}`);
           hash.update(name).update(item.type === 'chunk' ? item.code : item.source);
         }
         const root = join(import.meta.dirname, 'public');

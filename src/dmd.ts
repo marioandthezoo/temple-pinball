@@ -218,10 +218,10 @@ export class Dmd {
   }
 
   /** Compose the frame for the current game state. */
-  compose(g: Game, t: number): void {
+  compose(g: Game, t: number, still = false): void {
     this.clear();
     const live = g.mode?.def.id ?? (g.multiball ? 'multiball' : '');
-    if (live && g.phase === 'play') this.scene(live, t, 0.2);
+    if (live && g.phase === 'play') this.scene(live, still ? 3 : t, 0.2);
     const msg = g.messages[0];
     if (msg) {
       const blink = msg.big && Math.floor(t * 6) % 2 === 0 ? 0.75 : 1;

@@ -16,7 +16,7 @@ function key(type: 'keydown' | 'keyup', code: string, mods: Partial<KeyboardEven
 
 beforeEach(() => {
   target = new EventTarget();
-  controls = new Controls(target);
+  controls = new Controls(target, false);
 });
 
 describe('playing', () => {
@@ -35,6 +35,21 @@ describe('playing', () => {
     key('keydown', 'ShiftLeft');
     key('keydown', 'ShiftRight');
     key('keyup', 'ShiftRight', { shiftKey: false });
+    expect(controls.read()).toMatchObject({ left: false, right: false });
+  });
+
+  test('on a Mac, one Shift can tap while the other is held', () => {
+    controls = new Controls((target = new EventTarget()), true);
+    const left: boolean[] = [];
+    // With the right Shift down, a Mac sends keydown for the left one's release too.
+    key('keydown', 'ShiftRight');
+    for (let i = 0; i < 4; i++) {
+      key('keydown', 'ShiftLeft');
+      left.push(controls.read().left);
+    }
+    expect(left).toEqual([true, false, true, false]);
+    expect(controls.read().right).toBe(true);
+    key('keyup', 'ShiftRight');
     expect(controls.read()).toMatchObject({ left: false, right: false });
   });
 
@@ -76,17 +91,19 @@ describe('menu', () => {
   test('Esc is fully handled, so Android does not treat it as Back', () => {
     const onPause = vi.fn();
     controls.onPause = onPause;
-    expect(key('keydown', 'Escape').defaultPrevented).toBe(true);
+    const press = () => [key('keydown', 'Escape'), key('keydown', 'Escape', { repeat: true }), key('keyup', 'Escape')];
+    expect(press().every((e) => e.defaultPrevented)).toBe(true);
     controls.menuOpen = true;
-    expect(key('keydown', 'Escape').defaultPrevented).toBe(true);
+    expect(press().every((e) => e.defaultPrevented)).toBe(true);
     expect(onPause).toHaveBeenCalledTimes(2);
   });
 
-  test('arrows and Shift move the selection, Enter and Space reach the button', () => {
+  test('arrows and Tab move the selection, Enter and Space reach the button', () => {
     const steps: number[] = [];
     controls.onMenuMove = (s) => steps.push(s);
     controls.menuOpen = true;
-    for (const code of ['ArrowDown', 'ShiftRight', 'ArrowUp', 'ShiftLeft']) key('keydown', code);
+    for (const code of ['ArrowDown', 'Tab', 'ArrowUp', 'ShiftLeft']) key('keydown', code);
+    key('keydown', 'Tab', { shiftKey: true });
     expect(steps).toEqual([1, 1, -1, -1]);
     expect(key('keydown', 'Enter').defaultPrevented).toBe(false);
     expect(key('keydown', 'Space').defaultPrevented).toBe(false);
