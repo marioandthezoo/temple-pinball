@@ -9,3 +9,14 @@ android/.gradle
 android/local.properties
 *.keystore
 *.jks
+# Secrets and signed builds
+.env
+.env.*
+*.p12
+*.pfx
+*.pem
+keystore.properties
+google-services.json
+*.apk
+*.aab
+.claude/settings.local.json

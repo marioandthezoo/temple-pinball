@@ -30,7 +30,8 @@ export class Sound {
   /** Must be called from a user gesture (browsers block audio otherwise). */
   unlock(): void {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') void this.ctx.resume();
+      // 'suspended', or 'interrupted' on an iPhone that was locked meanwhile.
+      if (this.ctx.state !== 'running') void this.ctx.resume();
       return;
     }
     const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -374,7 +375,9 @@ export class Sound {
       gain.connect(this.sfx);
       let n = 0;
       const timer = setInterval(() => {
-        if (!this.ctx) return;
+        // While paused the audio clock stands still: anything scheduled now would
+        // pile up and play all at once on resume.
+        if (this.ctx?.state !== 'running') return;
         const t = this.ctx.currentTime;
         this.noise(gain, t, { f: n % 2 ? 2400 : 1800, q: 3, gain: 0.12, decay: 0.012 });
         if (n % 4 === 0) this.tone(gain, t, { f: 180, f1: 120, gain: 0.12, decay: 0.03 });
@@ -454,6 +457,23 @@ export class Sound {
       l.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.3);
       l.src.stop(ctx.currentTime + 1.5);
       this.boulderLoop = null;
+    }
+  }
+
+  /** Stone grinding on stone as the table takes a new shape. */
+  tableShift(): void {
+    if (!this.ok()) return;
+    const t = this.now;
+    this.noise(this.sfx, t, { type: 'lowpass', f: 170, f1: 420, gain: 0.55, attack: 0.12, decay: 0.8, brown: true });
+    this.noise(this.sfx, t + 0.05, { f: 700, f1: 260, q: 1.4, gain: 0.1, attack: 0.1, decay: 0.7 });
+    for (const [at, x] of [
+      [0.5, 170],
+      [0.66, 390],
+      [0.84, 280],
+    ]) {
+      const d = this.pan(x, this.sfx);
+      this.tone(d, t + at, { f: 78, f1: 34, gain: 0.6, decay: 0.2 });
+      this.noise(d, t + at, { type: 'lowpass', f: 320, gain: 0.4, decay: 0.12, brown: true });
     }
   }
 

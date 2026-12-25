@@ -1,6 +1,9 @@
 import { expect, test } from 'vitest';
 import { Game } from '../src/game';
 import { Sound } from '../src/audio';
+import { repeatable, seeded } from './seed';
+
+repeatable();
 
 // Plays many minutes with a simple flipping bot and checks the ball never
 // leaves the cabinet or gets stuck, and that the core rules fire.
@@ -17,9 +20,9 @@ test('bot plays full games without stuck or escaped balls', () => {
   let still = 0;
   let last = '';
   let games = 0;
-  let rand = 1;
-  const rnd = () => ((rand = (rand * 16807) % 2147483647) / 2147483647);
-  while (t < 60 * 15) {
+  const rnd = seeded(1);
+  // At least 15 minutes, and on to the end of a game: a good one can take longer.
+  while (t < 60 * 15 || (!games && t < 60 * 60)) {
     const balls = g.world.balls.filter((b) => !b.held);
     inp.left = balls.some((b) => b.y > 900 && b.y < 1010 && b.x > 150 && b.x < 280 && b.vy > -100 && rnd() < 0.5);
     inp.right = balls.some((b) => b.y > 900 && b.y < 1010 && b.x > 280 && b.x < 420 && b.vy > -100 && rnd() < 0.5);
