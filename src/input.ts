@@ -1,5 +1,4 @@
-// Keyboard input. The keyboard is the only way to play: there is no touch,
-// pointer, motion-sensor or camera input anywhere in the game.
+// Keyboard input. The on-screen buttons for touch screens are in touch.ts.
 import type { Input } from './game';
 
 const LEFT = ['ShiftLeft', 'ArrowLeft', 'ControlLeft'];
@@ -27,6 +26,8 @@ export class Controls {
   onPause: () => void = () => {};
   onMusic: () => void = () => {};
   onAnyKey: () => void = () => {};
+  /** A key that plays the game was pressed, so there is a keyboard. */
+  onPlayKey: () => void = () => {};
   /** Move the menu selection by one, up (-1) or down (1). */
   onMenuMove: (step: 1 | -1) => void = () => {};
 
@@ -73,6 +74,7 @@ export class Controls {
     }
     if (!GAME_KEYS.has(e.code)) return;
     e.preventDefault();
+    this.onPlayKey();
     this.keys.add(e.code);
     if (NUDGE[e.code]) this.nudgeQueue.push(NUDGE[e.code]);
     if (START.includes(e.code)) this.startPulse = true;

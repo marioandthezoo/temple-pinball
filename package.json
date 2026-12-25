@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Temple of the Golden Idol: an adventure-archaeologist pinball table played with the keyboard, for laptops and for Android with a keyboard attached.",
+  "description": "Temple of the Golden Idol: an adventure-archaeologist pinball table for laptops, phones and tablets.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

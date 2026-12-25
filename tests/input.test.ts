@@ -100,6 +100,17 @@ describe('playing', () => {
     expect(controls.read()).toMatchObject({ left: false, right: false });
   });
 
+  test('only keys that play the game show that there is a keyboard', () => {
+    const onPlayKey = vi.fn();
+    controls.onPlayKey = onPlayKey;
+    // A phone sends some of these for its own buttons.
+    for (const code of ['', 'AudioVolumeUp', 'Escape', 'KeyM']) key('keydown', code);
+    expect(onPlayKey).not.toHaveBeenCalled();
+    key('keydown', 'ShiftLeft');
+    key('keydown', 'Enter');
+    expect(onPlayKey).toHaveBeenCalledTimes(2);
+  });
+
   test('losing window focus releases the flippers', () => {
     key('keydown', 'ShiftLeft');
     target.dispatchEvent(new Event('blur'));
@@ -140,12 +151,14 @@ describe('menu', () => {
   });
 });
 
-test('the game has no camera, microphone, motion, touch or pointer input', () => {
+test('the game has no camera, microphone, motion or gesture input', () => {
   const src = join(import.meta.dirname, '../src');
-  const code = readdirSync(src)
-    .filter((f) => /\.(ts|js)$/.test(f))
-    .map((f) => readFileSync(join(src, f), 'utf8'))
-    .join('\n');
-  expect(code).not.toMatch(/getUserMedia|mediaDevices|devicemotion|deviceorientation|geolocation|vibrate/i);
-  expect(code).not.toMatch(/['"](touch|pointer|mouse|gesture)\w*['"]/i);
+  const files = readdirSync(src).filter((f) => /\.(ts|js)$/.test(f));
+  expect(files).toContain('touch.ts');
+  for (const f of files) {
+    const code = readFileSync(join(src, f), 'utf8');
+    expect(code, f).not.toMatch(/getUserMedia|mediaDevices|devicemotion|deviceorientation|geolocation|vibrate/i);
+    // Fingers count on the buttons only: nothing follows how they move.
+    expect(code, f).not.toMatch(/['"](touch|pointer|mouse)move['"]|['"]gesture\w*['"]/i);
+  }
 });

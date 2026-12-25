@@ -1,6 +1,6 @@
 # Temple of the Golden Idol — Pinball
 
-An adventure-archaeologist pinball table (whips, idols, snake pits, rolling boulders and mine carts) played with the **keyboard**, on a **laptop (MacBook)** or an **Android phone with a Bluetooth or USB keyboard**. Real-time ball physics, a dot-matrix score display, and a fully synthesized cabinet soundscape. There are no audio or image files to load: the sounds are generated live with Web Audio, and the scenery is painted by code.
+An adventure-archaeologist pinball table (whips, idols, snake pits, rolling boulders and mine carts) for **laptops (MacBook)**, played with the Shift keys, and for **phones and tablets**, played with two on-screen buttons. Real-time ball physics, a dot-matrix score display, and a fully synthesized cabinet soundscape. There are no audio or image files to load: the sounds are generated live with Web Audio, and the scenery is painted by code.
 
 > A fan-made game inspired by classic adventure films, not affiliated with or endorsed by their owners. The artwork and music are original; some adventure names nod to the films.
 
@@ -16,7 +16,16 @@ An adventure-archaeologist pinball table (whips, idols, snake pits, rolling boul
 | `P` or `Esc` | Pause and settings (`↑` `↓` to choose, `Enter` to select). The game also pauses if you switch to another window |
 | `M` | Music on/off |
 
-The keyboard is the only control. The game does not use the camera, microphone, motion sensors, touch or gestures, and tapping the table does nothing.
+On a touch screen, buttons appear below the table, or beside it where there is room:
+
+| Button | What it does |
+|---|---|
+| **Start game** | Start a game |
+| **Left**, **Right** | Flippers |
+| Hold **Right** | Pull the plunger; let go to launch |
+| Pause (two bars) | Pause and settings |
+
+They go away when you use a keyboard and come back when you touch the screen. Nudging needs a keyboard. The game does not use the camera, microphone, motion sensors or gestures, and tapping the table itself does nothing.
 
 Too many nudges → **DANGER** warnings → **TILT** (you lose your flippers and bonus for that ball).
 
@@ -69,20 +78,22 @@ To get a single file you can double-click without a server:
 npm run build:single # → dist-single/index.html
 ```
 
-It should run in any current browser; it has been tested in Chromium only. Sound starts when you press Enter to begin, because browsers do not allow it before a key press.
+It should run in any current browser; it has been tested in Chromium only. Sound starts when you start a game, because browsers do not allow it before a key press or a tap.
 
-### On an Android phone
+### On any device, from a link
 
-You need a **Bluetooth or USB keyboard** connected to the phone. Without one the game shows a reminder and cannot be played.
+The included workflow (`.github/workflows/pages.yml`) publishes the game with GitHub Pages every time `main` changes. Switch it on once: in the repository's **Settings → Pages**, set **Source** to **GitHub Actions**, then run the *Website* workflow or push to `main`. The address is `https://<owner>.github.io/<repository>/`, for this repository <https://marioandthezoo.github.io/temple-pinball/>.
 
-**Option A, installable app (APK):**
+Anyone with the link can play. On a phone or tablet, *Add to Home screen* installs it as an app that also works offline. High scores stay on each device.
+
+`dist/` works the same on any other HTTPS host, such as Netlify or itch.io.
+
+### As an Android app
 
 - Push this project to GitHub. The included workflow (`.github/workflows/android.yml`) builds a debug APK on every pull request and every push to `main`. Download it from the Actions run's *Artifacts*, then open it on the phone (allow "install unknown apps").
 - Or build locally with Android Studio: `npm run android` (opens the project), or `npm run android:apk` (needs the Android SDK).
 
 The app runs full-screen, portrait-locked, and keeps the screen awake.
-
-**Option B, from the browser:** host `dist/` on any HTTPS server (Netlify, Firebase Hosting, GitHub Pages), open it in Chrome on the phone, then use *Add to Home screen*. It installs as a full-screen app and works offline.
 
 ## Development
 
@@ -103,6 +114,7 @@ npm run icons     # repaint the app icons (first: npm i --no-save playwright && 
 | `src/render.ts`, `src/dmd.ts` | Canvas table art, lights, toys, ramp overlay, 128×32 dot-matrix display |
 | `src/scenes.ts`, `src/paint.ts` | The six painted scenes, and the brushes they are built from |
 | `src/input.ts` | Keyboard controls for play and for the menu |
+| `src/touch.ts` | The on-screen flipper buttons |
 | `src/settings.ts` | Reads saved settings, ignoring anything unexpected |
 | `src/sw.js` | Offline support for the hosted version; the build adds the file list and version |
 

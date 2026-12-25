@@ -95,6 +95,7 @@ export class Renderer {
   private oy = 0;
   private vw = 0;
   private vh = 0;
+  private touch = false;
   /** Cabinet and fixed parts: the same for every layout. */
   private parts: Layer | null = null;
   private apron: Layer | null = null;
@@ -125,7 +126,10 @@ export class Renderer {
     this.ctx = canvas.getContext('2d', { alpha: false })!;
   }
 
-  resize(): void {
+  /** Fit the window. `touch`: name the on-screen buttons instead of keys.
+   *  `strip`: height in CSS pixels to leave free for them at the bottom. */
+  resize(touch: boolean, strip: number): void {
+    this.touch = touch;
     this.vw = Math.max(1, window.innerWidth);
     this.vh = Math.max(1, window.innerHeight);
     this.dpr = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -133,9 +137,10 @@ export class Renderer {
     this.canvas.height = Math.round(this.vh * this.dpr);
     this.canvas.style.width = `${this.vw}px`;
     this.canvas.style.height = `${this.vh}px`;
-    this.scale = Math.min(this.vw / LOGICAL_W, this.vh / LOGICAL_H);
+    const room = this.vh - strip;
+    this.scale = Math.min(this.vw / LOGICAL_W, room / LOGICAL_H);
     this.ox = (this.vw - LOGICAL_W * this.scale) / 2;
-    this.oy = Math.max(0, (this.vh - LOGICAL_H * this.scale) / 2);
+    this.oy = Math.max(0, (room - LOGICAL_H * this.scale) / 2);
     // While the window is being dragged keep stretching the old layers, and
     // repaint once it settles.
     if (this.parts) this.rebuildAt = performance.now() + 140;
@@ -715,6 +720,11 @@ export class Renderer {
     c.restore();
   }
 
+  /** What the flippers' keys or on-screen buttons are called. */
+  private get flipNames(): [string, string] {
+    return this.touch ? ['LEFT', 'RIGHT'] : ['L SHIFT', 'R SHIFT'];
+  }
+
   /** Carved slabs at the bottom with a key cap for each flipper. */
   private drawApron(c: Ctx): void {
     const apron = (side: 1 | -1, title: string, key: string) => {
@@ -739,8 +749,9 @@ export class Renderer {
       c.font = `bold 9px ${SERIF}`;
       c.fillText('FLIP', X(158), 1077);
     };
-    apron(1, 'TEMPLE OF THE', 'L SHIFT');
-    apron(-1, 'GOLDEN IDOL', 'R SHIFT');
+    const [left, right] = this.flipNames;
+    apron(1, 'TEMPLE OF THE', left);
+    apron(-1, 'GOLDEN IDOL', right);
     // Plunger housing.
     c.fillStyle = '#120a08';
     c.fillRect(SHOOTER_X + 2, PLUNGER.top + 12, 36, TABLE_H - PLUNGER.top);
@@ -1027,9 +1038,10 @@ export class Renderer {
     if (oldArt) put(oldArt.ramp, sink);
     put(art.ramp, rise);
     put(apron);
+    const [left, right] = this.flipNames;
     for (const [f, x, text] of [
-      [g.parts.flipL, 82, 'L SHIFT'],
-      [g.parts.flipR, 2 * CX - 82, 'R SHIFT'],
+      [g.parts.flipL, 82, left],
+      [g.parts.flipR, 2 * CX - 82, right],
     ] as const) {
       if (f.pressed) {
         this.keycap(c, x, 1077, text, 1);
@@ -1126,7 +1138,7 @@ export class Renderer {
       c.roundRect(o, o, LOGICAL_W - o * 2, PANEL_H - o * 2, 6);
       c.stroke();
     }
-    this.dmd.compose(this.game, t, this.calm.matches);
+    this.dmd.compose(this.game, t, this.calm.matches, this.touch);
     const m = c.getTransform();
     const x0 = 14;
     const y0 = 9;
@@ -1650,7 +1662,7 @@ export class Renderer {
       c.fillStyle = mix('#ffd84a', '#ff2a1a', p);
       c.fillRect(SHOOTER_X + 7, PLUNGER.top - 69 - p * 122, 6, p * 122);
     } else if (this.game.phase === 'play' && this.game.ballToLaunch() && Math.floor(t * 2) % 2 === 0) {
-      this.plaque(c, 'HOLD R SHIFT', PLUNGER.x, 930, 11, -Math.PI / 2);
+      this.plaque(c, `HOLD ${this.flipNames[1]}`, PLUNGER.x, 930, 11, -Math.PI / 2);
     }
   }
 }

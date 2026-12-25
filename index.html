@@ -8,7 +8,7 @@
     <meta name="referrer" content="no-referrer" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="description" content="Temple of the Golden Idol: an adventure-archaeologist pinball table with real physics and synthesized cabinet sounds. Played with the keyboard." />
+    <meta name="description" content="Temple of the Golden Idol: an adventure-archaeologist pinball table with real physics and synthesized cabinet sounds, for keyboards and touch screens." />
     <link rel="icon" type="image/png" href="icons/icon-192.png" />
     <link rel="manifest" href="manifest.webmanifest" />
     <title>Temple of the Golden Idol</title>
@@ -44,7 +44,13 @@
       <ol id="scores"></ol>
     </aside>
 
-    <p id="kb-note">This game is played with a keyboard. Connect a Bluetooth or USB keyboard, then press <b>Enter</b>.</p>
+    <!-- Shown on touch screens only, until a keyboard is used. -->
+    <div id="pad">
+      <button type="button" id="flip-left">Left</button>
+      <button type="button" id="start">Start game</button>
+      <button type="button" id="pause" aria-label="Pause and settings"></button>
+      <button type="button" id="flip-right">Right</button>
+    </div>
 
     <div id="menu" role="dialog" aria-modal="true" aria-labelledby="menu-title" hidden>
       <div class="card">
@@ -54,7 +60,10 @@
         <button type="button" data-act="sfx">Sound effects: on</button>
         <button type="button" data-act="voice">Voice callouts: on</button>
         <button type="button" data-act="restart">New game</button>
-        <div class="help">
+        <div class="help for-touch">
+          <p>Tap <b>Left</b> and <b>Right</b> to flip. Hold <b>Right</b> to pull the plunger, then let go to launch.</p>
+        </div>
+        <div class="help for-keys">
           <p><kbd>↑</kbd> <kbd>↓</kbd> choose &nbsp; <kbd>Enter</kbd> select &nbsp; <kbd>Esc</kbd> resume</p>
           <p><b>L Shift</b> and <b>R Shift</b> flip. Hold <b>R Shift</b> or <b>Space</b> to pull the plunger, then let go to launch.</p>
         </div>

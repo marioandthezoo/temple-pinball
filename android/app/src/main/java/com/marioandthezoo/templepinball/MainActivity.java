@@ -43,8 +43,8 @@ public class MainActivity extends BridgeActivity {
     }
 
     /**
-     * The game is keyboard-only. Capacitor's stock client can open the camera,
-     * microphone, location and file picker for a page that asks; refuse them all.
+     * Capacitor's stock client can open the camera, microphone, location and
+     * file picker for a page that asks. The game needs none; refuse them all.
      */
     private static class NoCaptureClient extends BridgeWebChromeClient {
 

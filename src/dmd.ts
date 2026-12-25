@@ -218,7 +218,7 @@ export class Dmd {
   }
 
   /** Compose the frame for the current game state. */
-  compose(g: Game, t: number, still = false): void {
+  compose(g: Game, t: number, still: boolean, touch: boolean): void {
     this.clear();
     const live = g.mode?.def.id ?? (g.multiball ? 'multiball' : '');
     if (live && g.phase === 'play') this.scene(live, still ? 3 : t, 0.2);
@@ -236,7 +236,7 @@ export class Dmd {
       return;
     }
     if (g.phase === 'attract') {
-      this.attract(g, t);
+      this.attract(g, t, touch);
       return;
     }
     if (g.phase === 'bonus' && g.bonus) {
@@ -294,7 +294,7 @@ export class Dmd {
     }
   }
 
-  private attract(g: Game, t: number): void {
+  private attract(g: Game, t: number, touch: boolean): void {
     const scene = Math.floor(t / 4) % 4;
     if (scene === 0) {
       this.idol(4, 8, 1);
@@ -304,8 +304,8 @@ export class Dmd {
       this.center('PINBALL', 24, 1, 0.6);
     } else if (scene === 1) {
       const on = Math.floor(t * 2) % 2 ? 1 : 0.35;
-      this.center('PRESS ENTER', 6, 1, on);
-      this.center('TO START', 18, 1, on);
+      this.center(touch ? 'TAP START' : 'PRESS ENTER', 6, 1, on);
+      this.center(touch ? 'TO PLAY' : 'TO START', 18, 1, on);
     } else if (scene === 2) {
       this.center('HIGH SCORES', 1, 1, 0.8);
       g.highScores.slice(0, 3).forEach((s, i) => this.center(`${i + 1}. ${fmt(s)}`, 10 + i * 8, 1));

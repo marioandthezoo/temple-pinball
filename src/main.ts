@@ -1,8 +1,9 @@
 import './styles.css';
 import { Sound } from './audio';
 import { Game, fmt } from './game';
-import { Renderer } from './render';
+import { LOGICAL_H, LOGICAL_W, Renderer } from './render';
 import { Controls } from './input';
+import { FlipperButtons } from './touch';
 import { SETTING_KEYS, type Settings, parseSettings } from './settings';
 
 const byId = (id: string): HTMLElement => {
@@ -13,12 +14,16 @@ const byId = (id: string): HTMLElement => {
 const canvas = byId('table') as HTMLCanvasElement;
 const menu = byId('menu');
 const scoresEl = byId('scores');
+const pad = byId('pad');
+const flipLeft = byId('flip-left');
+const flipRight = byId('flip-right');
 
 const SETTINGS_KEY = 'temple-pinball.settings';
 const sound = new Sound();
 const game = new Game(sound);
 const renderer = new Renderer(canvas, game);
 const controls = new Controls();
+const buttons = new FlipperButtons(flipLeft, flipRight);
 
 const readStored = (): string | null => {
   try {
@@ -53,6 +58,7 @@ function setPaused(p: boolean): void {
   menu.hidden = !p;
   controls.menuOpen = p;
   controls.releaseAll();
+  buttons.releaseAll();
   if (p) {
     game.cancelPlunge();
     menuButtons[0].focus();
@@ -63,10 +69,45 @@ function setPaused(p: boolean): void {
   }
 }
 
-controls.onAnyKey = () => {
-  document.body.classList.add('has-keyboard');
+// Touch screens get on-screen buttons. They go away when a keyboard is used
+// and come back at the next touch.
+let touch = matchMedia('(pointer: coarse)').matches;
+/** Room beside the table, in CSS pixels, that is enough for the buttons. */
+const BESIDE = 120;
+function fit(): void {
+  const room = (window.innerWidth - (window.innerHeight * LOGICAL_W) / LOGICAL_H) / 2;
+  document.body.classList.toggle('touch', touch);
+  document.body.classList.toggle('beside', room >= BESIDE);
+  document.body.style.setProperty('--beside', `${room}px`);
+  // With no room beside the table, it moves up to leave them a strip below.
+  renderer.resize(touch, touch && room < BESIDE ? pad.offsetHeight : 0);
+}
+function setTouch(on: boolean): void {
+  if (on === touch) return;
+  touch = on;
+  buttons.releaseAll();
+  fit();
+}
+window.addEventListener('pointerdown', (e) => {
+  if (e.pointerType !== 'mouse') setTouch(true);
+});
+byId('start').addEventListener('click', () => {
   sound.unlock();
-};
+  if (game.phase === 'attract') game.startGame();
+});
+byId('pause').addEventListener('click', () => setPaused(true));
+
+/** Keep the buttons in step with the game. */
+function updatePad(): void {
+  document.body.classList.toggle('attract', game.phase === 'attract');
+  flipLeft.classList.toggle('down', buttons.held('left'));
+  flipRight.classList.toggle('down', buttons.held('right'));
+  const label = !game.ballToLaunch() ? 'Right' : game.plungerCharging ? 'Let go to launch' : 'Hold to launch';
+  if (flipRight.textContent !== label) flipRight.textContent = label;
+}
+
+controls.onAnyKey = () => sound.unlock();
+controls.onPlayKey = () => setTouch(false);
 controls.onPause = () => setPaused(!paused);
 controls.onMusic = () => {
   settings.music = !settings.music;
@@ -96,8 +137,8 @@ menu.addEventListener('click', (e) => {
     applySettings();
   }
 });
-// Without the keyboard nobody can control the ball, so stop the game when the
-// window is hidden or another one takes the keys.
+// Nobody can control the ball while the window is hidden or another one takes
+// the keys, so stop the game.
 const pauseWhenAway = (): void => {
   if (!paused && game.phase !== 'attract') setPaused(true);
 };
@@ -117,15 +158,16 @@ function renderScores(): void {
 }
 renderScores();
 
-window.addEventListener('resize', () => renderer.resize());
-renderer.resize();
+window.addEventListener('resize', fit);
+fit();
 
 let last = performance.now();
 let lastPhase = game.phase;
 function frame(now: number): void {
   const dt = Math.min(1 / 30, Math.max(0, (now - last) / 1000));
   last = now;
-  if (!paused) game.update(dt, controls.read());
+  if (!paused) game.update(dt, buttons.addTo(controls.read()));
+  if (touch) updatePad();
   renderer.draw(now / 1000);
   if (game.phase !== lastPhase) {
     lastPhase = game.phase;
