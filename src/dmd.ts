@@ -108,6 +108,12 @@ export class Dmd {
   }
 
   text(s: string, x: number, y: number, scale = 1, v = 1): void {
+    // Dark outline first, so text stays readable over the animations.
+    const w = this.textWidth(s, scale);
+    for (let yy = Math.max(0, y - 1); yy <= Math.min(DMD_H - 1, y + 7 * scale); yy++) {
+      const x0 = Math.max(0, Math.round(x) - 2);
+      this.buf.fill(0, yy * DMD_W + x0, yy * DMD_W + Math.max(x0, Math.min(DMD_W, Math.round(x) + w + 2)));
+    }
     let cx = x;
     for (const ch of s.toUpperCase()) {
       const g = FONT[ch] ?? FONT['?'];
@@ -145,9 +151,77 @@ export class Dmd {
     });
   }
 
+  /** Dim moving picture behind the score, one per adventure. */
+  private scene(id: string, t: number, v: number): void {
+    const line = (x0: number, y0: number, x1: number, y1: number, a = v) => {
+      const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))));
+      for (let i = 0; i <= n; i++) this.set(x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n, a);
+    };
+    if (id === 'temple') {
+      // Torchlit columns.
+      for (let i = 0; i < 8; i++) {
+        const x = 3 + i * 17;
+        for (const dx of [0, 1, 4, 5]) line(x + dx, 4, x + dx, 31, v * 0.7);
+        line(x - 2, 3, x + 7, 3);
+        const f = Math.sin(t * 9 + i * 2) > 0 ? 1 : 0;
+        if (i < 7) {
+          line(x + 11, 10 - f, x + 11, 14, v * 2.4);
+          this.set(x + 10, 13, v * 1.8);
+          this.set(x + 12, 12 + f, v * 1.8);
+          line(x + 11, 15, x + 11, 19, v);
+        }
+      }
+    } else if (id === 'boulder') {
+      const x = ((t * 42) % 176) - 24;
+      for (let a = 0; a < 48; a++) {
+        const an = (a / 48) * Math.PI * 2;
+        this.set(x + Math.cos(an) * 13, 17 + Math.sin(an) * 13, v * 2);
+      }
+      for (let k = 0; k < 5; k++) {
+        const an = (x / 13) + (k * Math.PI * 2) / 5;
+        line(x + Math.cos(an) * 5, 17 + Math.sin(an) * 5, x + Math.cos(an + 0.5) * 10, 17 + Math.sin(an + 0.5) * 10, v * 1.3);
+      }
+      line(0, 31, DMD_W - 1, 31);
+      for (let k = 0; k < 7; k++) this.set(x - 16 - k * 4, 30 - ((k * 5 + Math.floor(t * 12)) % 6), v);
+    } else if (id === 'souls') {
+      for (const [y, dir, sp] of [
+        [9, 1, 24],
+        [23, -1, 31],
+      ]) {
+        const span = DMD_W + 60;
+        const head = (((t * sp) % span) - 10) * dir + (dir < 0 ? DMD_W : 0);
+        for (let i = 0; i < 46; i++) {
+          const x = head - i * dir;
+          const yy = y + Math.sin(x * 0.22 + t * 3 * dir) * 4;
+          this.set(x, yy, v * 2 * (1 - i / 60));
+          if (i < 40) this.set(x, yy + 1, v * (i % 4 ? 1.4 : 0.4));
+          if (i < 4) this.set(x, yy - 1, v * 2.4);
+        }
+      }
+    } else if (id === 'cart') {
+      const rail = (x: number) => 25 + Math.sin(x * 0.055 + t * 1.6) * 5;
+      for (let x = 0; x < DMD_W; x++) {
+        this.set(x, rail(x), v * 1.6);
+        if ((x + Math.floor(t * 40)) % 6 === 0) line(x, rail(x) + 1, x, rail(x) + 3, v);
+      }
+      const cx = 30 + Math.sin(t * 0.9) * 14;
+      const cy = rail(cx) - 2;
+      for (let y = 0; y < 6; y++) line(cx - 6 + y * 0.3, cy - y, cx + 6 - y * 0.3, cy - y, v * 2.2);
+      for (let k = 0; k < 6; k++) this.set(cx - 9 - k * 3, cy + 1 - ((k * 3 + Math.floor(t * 20)) % 5), v * 1.6);
+    } else {
+      // Turning sunburst: final adventure and multiball.
+      for (let k = 0; k < 14; k++) {
+        const a = t * 0.7 + (k * Math.PI * 2) / 14;
+        line(64 + Math.cos(a) * 12, 16 + Math.sin(a) * 6, 64 + Math.cos(a) * 80, 16 + Math.sin(a) * 40, v * (k % 2 ? 1.5 : 0.8));
+      }
+    }
+  }
+
   /** Compose the frame for the current game state. */
   compose(g: Game, t: number): void {
     this.clear();
+    const live = g.mode?.def.id ?? (g.multiball ? 'multiball' : '');
+    if (live && g.phase === 'play') this.scene(live, t, 0.2);
     const msg = g.messages[0];
     if (msg) {
       const blink = msg.big && Math.floor(t * 6) % 2 === 0 ? 0.75 : 1;
@@ -230,7 +304,7 @@ export class Dmd {
       this.center('PINBALL', 24, 1, 0.6);
     } else if (scene === 1) {
       const on = Math.floor(t * 2) % 2 ? 1 : 0.35;
-      this.center('PRESS A FLIPPER', 6, 1, on);
+      this.center('PRESS ENTER', 6, 1, on);
       this.center('TO START', 18, 1, on);
     } else if (scene === 2) {
       this.center('HIGH SCORES', 1, 1, 0.8);

@@ -1,132 +1,115 @@
-// Keyboard (Shift keys = flippers) and touch (left/right halves) input.
+// Keyboard input. The keyboard is the only way to play: there is no touch,
+// pointer, motion-sensor or camera input anywhere in the game.
 import type { Input } from './game';
+
+const LEFT = ['ShiftLeft', 'ArrowLeft', 'ControlLeft'];
+const RIGHT = ['ShiftRight', 'ArrowRight', 'ControlRight'];
+const PLUNGER = ['Space', 'ArrowDown', 'Enter'];
+/** Shift is left out on purpose: browsers do not count a lone modifier key as
+ *  permission to play sound, so a game started with Shift would be silent. */
+const START = ['Enter', 'Space'];
+const NUDGE: Record<string, { x: number; y: number }> = {
+  KeyZ: { x: 1, y: -0.4 },
+  Slash: { x: -1, y: -0.4 },
+  ArrowUp: { x: 0, y: -1 },
+};
+const GAME_KEYS = new Set([...LEFT, ...RIGHT, ...PLUNGER, ...Object.keys(NUDGE)]);
 
 export class Controls {
   private keys = new Set<string>();
-  private touches = new Map<number, 'L' | 'R'>();
   private startPulse = false;
   private nudgeQueue: { x: number; y: number }[] = [];
-  touchEnabled = false;
+  /** While the menu is open, keys drive the menu instead of the table. */
+  menuOpen = false;
   onPause: () => void = () => {};
   onMusic: () => void = () => {};
-  onAnyInput: () => void = () => {};
+  onAnyKey: () => void = () => {};
+  /** Move the menu selection by one, up (-1) or down (1). */
+  onMenuMove: (step: 1 | -1) => void = () => {};
 
-  constructor(target: HTMLElement) {
-    window.addEventListener('keydown', (e) => this.keyDown(e));
-    window.addEventListener('keyup', (e) => this.keyUp(e));
-    window.addEventListener('blur', () => this.releaseAll());
-    target.addEventListener('pointerdown', (e) => this.pointerDown(e));
-    window.addEventListener('pointerup', (e) => this.pointerUp(e));
-    window.addEventListener('pointercancel', (e) => this.pointerUp(e));
-    target.addEventListener('contextmenu', (e) => e.preventDefault());
-    if (matchMedia('(pointer: coarse)').matches) this.touchEnabled = true;
-    this.listenShake();
+  constructor(target: EventTarget = window) {
+    target.addEventListener('keydown', (e) => this.keyDown(e as KeyboardEvent));
+    target.addEventListener('keyup', (e) => this.keyUp(e as KeyboardEvent));
+    target.addEventListener('blur', () => this.releaseAll());
   }
 
   private keyDown(e: KeyboardEvent): void {
-    if (e.repeat) {
-      if (this.isGameKey(e.code)) e.preventDefault();
+    // Leave Cmd / Alt shortcuts to the browser. macOS sends no keyup for keys
+    // released while Cmd is down, so let go of everything as well.
+    if (e.metaKey || e.altKey) {
+      this.releaseAll();
       return;
     }
-    this.onAnyInput();
+    if (this.menuOpen) {
+      this.menuKey(e);
+      return;
+    }
+    if (e.repeat) {
+      if (GAME_KEYS.has(e.code)) e.preventDefault();
+      return;
+    }
+    this.onAnyKey();
     // macOS can skip the keyup of one Shift while the other is held; resync.
-    if (!e.shiftKey) {
-      this.keys.delete('ShiftLeft');
-      this.keys.delete('ShiftRight');
+    if (!e.shiftKey) this.dropShift();
+    // Esc is handled here in full: on Android an unhandled Esc means Back,
+    // which would close the app.
+    if (e.code === 'Escape' || (e.code === 'KeyP' && !e.ctrlKey)) {
+      e.preventDefault();
+      this.onPause();
+      return;
     }
-    switch (e.code) {
-      case 'Escape':
-      case 'KeyP':
-        this.onPause();
-        return;
-      case 'KeyM':
-        this.onMusic();
-        return;
-      case 'KeyZ':
-        this.nudgeQueue.push({ x: 1, y: -0.4 });
-        break;
-      case 'Slash':
-        this.nudgeQueue.push({ x: -1, y: -0.4 });
-        break;
-      case 'ArrowUp':
-        this.nudgeQueue.push({ x: 0, y: -1 });
-        break;
+    if (e.code === 'KeyM' && !e.ctrlKey) {
+      this.onMusic();
+      return;
     }
-    if (this.isGameKey(e.code)) e.preventDefault();
+    if (!GAME_KEYS.has(e.code)) return;
+    e.preventDefault();
     this.keys.add(e.code);
-    if (['ShiftLeft', 'ShiftRight', 'Enter', 'Space', 'ArrowLeft', 'ArrowRight', 'ControlLeft', 'ControlRight'].includes(e.code)) {
-      this.startPulse = true;
+    if (NUDGE[e.code]) this.nudgeQueue.push(NUDGE[e.code]);
+    if (START.includes(e.code)) this.startPulse = true;
+  }
+
+  /** Enter and Space are left alone so they press the focused button. */
+  private menuKey(e: KeyboardEvent): void {
+    if (e.code === 'Escape' || e.code === 'KeyP') {
+      e.preventDefault();
+      if (!e.repeat) this.onPause();
+    } else if (e.code === 'ArrowUp' || e.code === 'ShiftLeft') {
+      e.preventDefault();
+      this.onMenuMove(-1);
+    } else if (e.code === 'ArrowDown' || e.code === 'ShiftRight') {
+      e.preventDefault();
+      this.onMenuMove(1);
+    } else if (e.repeat && (e.code === 'Enter' || e.code === 'Space')) {
+      e.preventDefault();
     }
   }
 
   private keyUp(e: KeyboardEvent): void {
     this.keys.delete(e.code);
-    if (!e.shiftKey) {
-      this.keys.delete('ShiftLeft');
-      this.keys.delete('ShiftRight');
-    }
+    if (!e.shiftKey) this.dropShift();
   }
 
-  private isGameKey(code: string): boolean {
-    return ['Space', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Enter', 'Slash'].includes(code);
+  private dropShift(): void {
+    this.keys.delete('ShiftLeft');
+    this.keys.delete('ShiftRight');
   }
 
-  private pointerDown(e: PointerEvent): void {
-    this.onAnyInput();
-    if (e.pointerType === 'touch' || e.pointerType === 'pen') this.touchEnabled = true;
-    e.preventDefault();
-    const side = e.clientX < window.innerWidth / 2 ? 'L' : 'R';
-    this.touches.set(e.pointerId, side);
-    this.startPulse = true;
-    if (navigator.vibrate) {
-      try {
-        navigator.vibrate(12);
-      } catch {
-        // Not allowed: ignore.
-      }
-    }
-  }
-
-  private pointerUp(e: PointerEvent): void {
-    this.touches.delete(e.pointerId);
-  }
-
-  private releaseAll(): void {
+  releaseAll(): void {
     this.keys.clear();
-    this.touches.clear();
+    this.nudgeQueue.length = 0;
+    this.startPulse = false;
   }
 
-  /** Phone shake = nudge (Android exposes devicemotion without a prompt). */
-  private listenShake(): void {
-    let last = 0;
-    window.addEventListener('devicemotion', (e) => {
-      const a = e.acceleration;
-      if (!a || a.x === null || a.y === null) return;
-      const mag = Math.hypot(a.x ?? 0, a.y ?? 0, a.z ?? 0);
-      const now = performance.now();
-      if (mag > 16 && now - last > 400) {
-        last = now;
-        this.nudgeQueue.push({ x: Math.sign(-(a.x ?? 0)) * 0.8, y: -0.6 });
-      }
-    });
-  }
-
-  get touchLeft(): boolean {
-    for (const s of this.touches.values()) if (s === 'L') return true;
-    return false;
-  }
-
-  get touchRight(): boolean {
-    for (const s of this.touches.values()) if (s === 'R') return true;
-    return false;
+  private held(codes: string[]): boolean {
+    return codes.some((k) => this.keys.has(k));
   }
 
   read(): Input {
-    const k = this.keys;
     const input: Input = {
-      left: k.has('ShiftLeft') || k.has('ArrowLeft') || k.has('ControlLeft') || this.touchLeft,
-      right: k.has('ShiftRight') || k.has('ArrowRight') || k.has('ControlRight') || this.touchRight,
-      plunger: k.has('Space') || k.has('ArrowDown') || k.has('Enter'),
+      left: this.held(LEFT),
+      right: this.held(RIGHT),
+      plunger: this.held(PLUNGER),
       start: this.startPulse,
       nudge: this.nudgeQueue.shift() ?? null,
     };

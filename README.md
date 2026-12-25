@@ -1,21 +1,28 @@
 # Temple of the Golden Idol — Pinball
 
-An adventure-archaeologist pinball table (whips, idols, snake pits, rolling boulders and mine carts) for **Android phones** and **laptops (MacBook)**. Real-time ball physics, a dot-matrix score display, and a fully synthesized cabinet soundscape. There are no audio files: every solenoid, rubber hit and rolling ball is generated live with Web Audio.
+An adventure-archaeologist pinball table (whips, idols, snake pits, rolling boulders and mine carts) played with the **keyboard**, on a **laptop (MacBook)** or an **Android phone with a Bluetooth or USB keyboard**. Real-time ball physics, a dot-matrix score display, and a fully synthesized cabinet soundscape. There are no audio or image files to load: the sounds are generated live with Web Audio, and the scenery is painted by code.
 
-> The theme is inspired by classic adventure films. All artwork, music and names here are original.
+> A fan-made game inspired by classic adventure films, not affiliated with or endorsed by their owners. The artwork and music are original; some adventure names nod to the films.
 
 ## Controls
 
-| | Phone | Laptop |
-|---|---|---|
-| Left flipper | Touch / hold the **left half** of the screen (◀ button) | **Left Shift** |
-| Right flipper | Touch / hold the **right half** of the screen (▶ button) | **Right Shift** |
-| Launch ball | **Hold ▶**, release to fire (longer hold = harder plunge) | **Hold Right Shift** (or Space), release |
-| Nudge | Shake the phone | `Z` · `/` · `↑` |
-| Pause / settings | ❚❚ button | `P` or `Esc` |
-| Music on/off | Pause menu | `M` |
+| Key | What it does |
+|---|---|
+| `Enter` (or `Space`) | Start a game |
+| `Left Shift` (also `←`, `Left Ctrl`) | Left flipper |
+| `Right Shift` (also `→`, `Right Ctrl`) | Right flipper |
+| Hold `Right Shift`, `Space`, `↓` or `Enter` | Pull the plunger; let go to launch (longer hold = harder plunge) |
+| `Z` · `/` · `↑` | Nudge left, right, forward |
+| `P` or `Esc` | Pause and settings (`↑` `↓` to choose, `Enter` to select) |
+| `M` | Music on/off |
+
+The keyboard is the only control. The game does not use the camera, microphone, motion sensors, touch or gestures, and tapping the table does nothing.
 
 Too many nudges → **DANGER** warnings → **TILT** (you lose your flippers and bonus for that ball).
+
+## The scenes
+
+Each adventure repaints the table and the backdrop around it: a jungle pyramid at sunset, a torch-lit treasure hall, a boulder cave, a cobra crypt, a crystal mine over lava, and a desert canyon for the Grail Quest. The dot-matrix display plays a matching animation behind the score. If your system asks for reduced motion, the shaking, flickering and drifting dust are turned off.
 
 ## The table
 
@@ -49,20 +56,20 @@ To get a single file you can double-click without a server:
 npm run build:single # → dist-single/index.html
 ```
 
-Chrome or Safari both work. Click once (or press a key) to enable sound.
+It should run in any current browser; it has been tested in Chromium only. Sound starts when you press Enter to begin, because browsers do not allow it before a key press.
 
 ### On an Android phone
 
+You need a **Bluetooth or USB keyboard** connected to the phone. Without one the game shows a reminder and cannot be played.
+
 **Option A, installable app (APK):**
 
-- Push this project to GitHub. The included workflow (`.github/workflows/android.yml`) builds a debug APK on every push to `main`. Download it from the Actions run's *Artifacts*, then open it on the phone (allow "install unknown apps").
+- Push this project to GitHub. The included workflow (`.github/workflows/android.yml`) builds a debug APK on every pull request and every push to `main`. Download it from the Actions run's *Artifacts*, then open it on the phone (allow "install unknown apps").
 - Or build locally with Android Studio: `npm run android` (opens the project), or `npm run android:apk` (needs the Android SDK).
 
 The app runs full-screen, portrait-locked, and keeps the screen awake.
 
 **Option B, from the browser:** host `dist/` on any HTTPS server (Netlify, Firebase Hosting, GitHub Pages), open it in Chrome on the phone, then use *Add to Home screen*. It installs as a full-screen app and works offline.
-
-For quick testing on the same Wi-Fi, run `npm run dev` on the laptop and open `http://<laptop-ip>:5191` on the phone. Sound and touch work, but install/offline need HTTPS.
 
 ## Development
 
@@ -70,7 +77,7 @@ For quick testing on the same Wi-Fi, run `npm run dev` on the laptop and open `h
 npm test          # physics + a bot that plays full games looking for stuck/escaped balls
 npm run typecheck
 npm run build     # dist/ (web + Capacitor)
-npm run icons     # regenerate app icons (uses Playwright's Chromium)
+npm run icons     # repaint the app icons (first: npm i --no-save playwright && npx playwright install chromium)
 ```
 
 | File | What it does |
@@ -79,5 +86,15 @@ npm run icons     # regenerate app icons (uses Playwright's Chromium)
 | `src/table.ts` | Table geometry (600 × 1100 units ≈ mm) |
 | `src/game.ts` | Rules: modes, locks, multiball, jackpots, bonus, ball save, tilt |
 | `src/audio.ts` | Synthesized sounds, cabinet reverb, rolling-ball noise, original march score, voice callouts |
-| `src/render.ts`, `src/dmd.ts` | Canvas playfield art, lights, toys, ramp overlay, 128×32 dot-matrix display |
-| `src/input.ts` | Shift keys, touch halves, shake-to-nudge |
+| `src/render.ts`, `src/dmd.ts` | Canvas table art, lights, toys, ramp overlay, 128×32 dot-matrix display |
+| `src/scenes.ts`, `src/paint.ts` | The six painted scenes, and the brushes they are built from |
+| `src/input.ts` | Keyboard controls for play and for the menu |
+| `src/settings.ts` | Reads saved settings, ignoring anything unexpected |
+| `src/sw.js` | Offline support for the hosted version; the build adds the file list and version |
+
+## Security notes
+
+- The built page carries a Content-Security-Policy that only lets it run and load its own files. The game makes no network calls and stores only settings and high scores, on the device.
+- The Android app refuses camera, microphone, location and file-picker requests.
+- `npm run dev` listens on this computer only. Avoid `--host` on Wi-Fi you don't control: development servers are not built to face a network.
+- The APK from the workflow is a **debug** build for trying the game out. To share it more widely, build a release version signed with your own key, and keep that key out of the repository.

@@ -3,32 +3,45 @@ html, body {
   margin: 0;
   height: 100%;
   background: #0b0705;
-  color: #f0dfbf;
+  color: #f6e6c6;
   font-family: Georgia, 'Times New Roman', serif;
   overflow: hidden;
   overscroll-behavior: none;
   -webkit-user-select: none;
   user-select: none;
-  -webkit-touch-callout: none;
-  -webkit-tap-highlight-color: transparent;
 }
 #table {
   position: fixed;
   inset: 0;
   display: block;
-  touch-action: none;
+  /* The table takes no pointer input at all. */
+  pointer-events: none;
+}
+kbd {
+  display: inline-block;
+  min-width: 1.9em;
+  padding: 2px 7px 3px;
+  border-radius: 5px;
+  border: 1px solid #7a5a26;
+  border-bottom-width: 3px;
+  background: linear-gradient(#f6ecd4, #cbbb98);
+  color: #3a1c06;
+  font: bold 12px/1.35 Georgia, 'Times New Roman', serif;
+  text-align: center;
+  white-space: nowrap;
 }
 .side {
   position: fixed;
   top: 50%;
   transform: translateY(-50%);
-  width: min(300px, calc((100vw - 50vh) / 2 - 40px));
-  max-height: 90vh;
-  overflow: auto;
+  width: min(300px, calc((100vw - 48vh) / 2 - 40px));
+  max-height: 94vh;
+  overflow: hidden;
   padding: 18px 20px;
-  border: 1px solid #6b5126;
+  border: 1px solid rgba(224, 171, 74, 0.7);
   border-radius: 10px;
-  background: linear-gradient(#1d150d, #120c07);
+  background: linear-gradient(rgba(34, 16, 14, 0.84), rgba(14, 7, 10, 0.88));
+  box-shadow: 0 0 0 3px rgba(12, 6, 8, 0.6), 0 14px 40px rgba(0, 0, 0, 0.55);
   font-size: 14px;
   line-height: 1.45;
   pointer-events: none;
@@ -39,25 +52,36 @@ html, body {
 @media (min-aspect-ratio: 1/1) and (min-width: 1000px) {
   .side { display: block; }
 }
-.side h1 { font-size: 22px; color: #e3ad4a; margin: 0 0 12px; letter-spacing: 1px; }
-.side h2 { font-size: 15px; color: #e3ad4a; text-transform: uppercase; letter-spacing: 2px; margin: 16px 0 6px; }
-.side dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0; }
-.side dt { color: #ffd98a; font-weight: bold; }
-.side dd { margin: 0; color: #d9c7a3; }
+.side h1 { font-size: 23px; line-height: 1.25; color: #ffcf70; margin: 0 0 12px; letter-spacing: 1px; }
+.side h2 { font-size: 14px; color: #ffcf70; text-transform: uppercase; letter-spacing: 2px; margin: 16px 0 6px; }
+.side > :first-child { margin-top: 0; }
+.side dl { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px 12px; margin: 0; }
+.side dt { margin: 0; }
+.side dd { margin: 0; color: #ecdab6; }
 .side ul, .side ol { padding-left: 20px; margin: 6px 0; }
-.side p { margin: 6px 0; color: #d9c7a3; }
-#pause-btn {
+.side p { margin: 6px 0; color: #ecdab6; }
+.side b { color: #ffe2a8; }
+/* Shown on phones and tablets until a key is pressed. */
+#kb-note {
   position: fixed;
-  top: calc(env(safe-area-inset-top, 0px) + 8px);
-  right: 8px;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  border: 1px solid rgba(227, 173, 74, 0.6);
-  background: rgba(20, 14, 8, 0.6);
-  color: #e3ad4a;
-  font-size: 13px;
-  z-index: 5;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 16vh);
+  transform: translateX(-50%);
+  width: min(320px, calc(100vw - 48px));
+  margin: 0;
+  padding: 14px 18px;
+  border: 1px solid #e0ab4a;
+  border-radius: 10px;
+  background: rgba(20, 9, 10, 0.93);
+  font-size: 16px;
+  line-height: 1.4;
+  text-align: center;
+  pointer-events: none;
+  display: none;
+}
+#kb-note b { color: #ffcf70; }
+@media (pointer: coarse) {
+  body:not(.has-keyboard) #kb-note { display: block; }
 }
 #menu {
   position: fixed;
@@ -65,18 +89,21 @@ html, body {
   z-index: 10;
   display: grid;
   place-items: center;
-  background: rgba(5, 3, 2, 0.78);
+  background: rgba(5, 3, 6, 0.72);
 }
 #menu[hidden] { display: none; }
 #menu .card {
-  width: min(360px, calc(100vw - 32px));
+  width: min(380px, calc(100vw - 32px));
+  max-height: calc(100vh - 24px);
+  overflow: auto;
   padding: 22px;
-  border: 1px solid #8a6a30;
+  border: 1px solid #e0ab4a;
   border-radius: 14px;
-  background: linear-gradient(#2a1e12, #160f08);
+  background: linear-gradient(#34180f, #150a0a);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
   text-align: center;
 }
-#menu h1 { margin: 0 0 14px; color: #e3ad4a; letter-spacing: 3px; text-transform: uppercase; font-size: 22px; }
+#menu h1 { margin: 0 0 14px; color: #ffcf70; letter-spacing: 3px; text-transform: uppercase; font-size: 22px; }
 #menu button {
   display: block;
   width: 100%;
@@ -84,10 +111,16 @@ html, body {
   padding: 12px;
   border-radius: 8px;
   border: 1px solid #8a6a30;
-  background: #3a2914;
+  background: #40240f;
   color: #ffe2a8;
   font: inherit;
   font-size: 16px;
 }
-#menu button:active { background: #5a3f1c; }
-#menu .help { margin-top: 12px; font-size: 13px; text-align: left; color: #d9c7a3; }
+#menu button:focus {
+  outline: 3px solid #ffcf70;
+  outline-offset: 2px;
+  background: #7a4614;
+  color: #fff6dc;
+}
+#menu .help { margin-top: 14px; font-size: 14px; line-height: 1.6; color: #ecdab6; }
+#menu .help p { margin: 6px 0; }

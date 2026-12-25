@@ -943,8 +943,13 @@ function loadScores(): number[] {
   try {
     const raw = localStorage.getItem(HS_KEY);
     if (raw) {
-      const v = JSON.parse(raw);
-      if (Array.isArray(v)) return v.filter((x) => typeof x === 'number').slice(0, 5);
+      const v: unknown = JSON.parse(raw);
+      if (Array.isArray(v)) {
+        return v
+          .filter((x): x is number => Number.isSafeInteger(x) && x >= 0)
+          .sort((a, b) => b - a)
+          .slice(0, 5);
+      }
     }
   } catch {
     // Storage unavailable.
