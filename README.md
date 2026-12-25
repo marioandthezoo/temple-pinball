@@ -26,7 +26,7 @@ Each adventure repaints the table and the backdrop around it: a jungle pyramid a
 
 ## The layouts
 
-The playfield changes shape with **every new ball**. There are eight layouts, dealt in shuffled order, so you see them all before any comes round again. The display shows the name of the one you are on.
+The playfield changes shape with **every new ball**. There are eight layouts, dealt in shuffled order, so you see them all before any comes round again. The display shows its name as the ball is served.
 
 | Layout | Its mirror image | What is different |
 |---|---|---|

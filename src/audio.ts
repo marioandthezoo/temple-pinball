@@ -459,7 +459,6 @@ export class Sound {
     }
   }
 
-  /** Boulder hitting the ball or its end stops. */
   /** Stone grinding on stone as the table takes a new shape. */
   tableShift(): void {
     if (!this.ok()) return;
@@ -476,6 +475,8 @@ export class Sound {
       this.noise(d, t + at, { type: 'lowpass', f: 320, gain: 0.4, decay: 0.12, brown: true });
     }
   }
+
+  /** Boulder hitting the ball or its end stops. */
   boulderThud(x: number): void {
     if (!this.ok()) return;
     const t = this.now;

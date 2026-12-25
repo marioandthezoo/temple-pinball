@@ -20,9 +20,11 @@ export interface LayoutDef {
   bumpers: { x: number; y: number }[];
   /** Snake targets: centre and direction of each face (0 = horizontal). */
   drops: [Mark, Mark, Mark];
-  /** The three H-A-T targets share the line from `a` to `b`. */
-  stand: { a: Pt; b: Pt };
-  /** `kick` is the direction the ball is thrown back out. */
+  /** The three H-A-T targets share the line from `a` to `b`. `shift` slides
+   *  their lights along it, to clear a wall. */
+  stand: { a: Pt; b: Pt; shift?: number };
+  /** `kick` is the direction the ball is thrown back out: chosen so that it
+   *  comes down to a flipper, whichever snakes are standing. */
   scoop: { x: number; y: number; kick: number };
   /** The entrance channel narrows from the two mouth corners to the two end
    *  corners; from there the ball rides `path` to an inlane. `light` is how
@@ -95,8 +97,8 @@ const CAVERN: LayoutDef = {
     { x: 403, y: 566, angle: 0.36 },
     { x: 440, y: 580, angle: 0.36 },
   ],
-  stand: { a: [186, 588], b: [246, 566] },
-  scoop: { x: 124, y: 474, kick: 0.83 },
+  stand: { a: [186, 588], b: [246, 566], shift: -13 },
+  scoop: { x: 124, y: 474, kick: 1.28 },
   ramp: {
     mouth: [[244, 626], [316, 626]],
     end: [[256, 512], [304, 512]],
@@ -106,7 +108,7 @@ const CAVERN: LayoutDef = {
   walls: [[[256, 512], [280, 486], [304, 512]]],
   posts: [],
   boulder: { y: 430, x0: 170, x1: 420 },
-  arrows: { scoop: { x: 172, y: 600, angle: -1.95 }, drops: { x: 384, y: 626, angle: -1.19 } },
+  arrows: { scoop: { x: 160, y: 570, angle: -1.93 }, drops: { x: 384, y: 626, angle: -1.19 } },
   signs: {
     scoop: { x: 148, y: 514, angle: 0 },
     drops: { x: 394, y: 592, angle: 0.36 },
@@ -130,7 +132,7 @@ const MINE: LayoutDef = {
     { x: 186, y: 560, angle: -0.36 },
   ],
   stand: { a: [314, 566], b: [370, 548] },
-  scoop: { x: 436, y: 474, kick: 2.31 },
+  scoop: { x: 436, y: 474, kick: 2.52 },
   ramp: {
     mouth: [[217, 596], [275, 584]],
     end: [[198, 484], [246, 474]],
@@ -138,8 +140,8 @@ const MINE: LayoutDef = {
   },
   walls: [[[198, 484], [228, 452], [246, 474]]],
   posts: [],
-  boulder: { y: 466, x0: 306, x1: 402 },
-  arrows: { scoop: { x: 384, y: 604, angle: -1.19 }, drops: { x: 178, y: 628, angle: -1.95 } },
+  boulder: { y: 466, x0: 306, x1: 384 },
+  arrows: { scoop: { x: 384, y: 604, angle: -1.19 }, drops: { x: 181, y: 635, angle: -1.95 } },
   signs: {
     scoop: { x: 420, y: 514, angle: 0 },
     drops: { x: 160, y: 604, angle: -0.36 },
@@ -164,7 +166,7 @@ const WELL: LayoutDef = {
     { x: 344, y: 588, angle: 0.2 },
   ],
   stand: { a: [376, 548], b: [430, 572] },
-  scoop: { x: 280, y: 480, kick: 1.85 },
+  scoop: { x: 280, y: 480, kick: 1.72 },
   ramp: {
     mouth: [[120, 585], [165, 560]],
     end: [[68, 470], [115, 452]],
@@ -196,7 +198,7 @@ function mirrored(d: LayoutDef, id: string, name: string): LayoutDef {
     lanes: [X(d.lanes[2]), X(d.lanes[1]), X(d.lanes[0])],
     bumpers: d.bumpers.map((b) => ({ x: X(b.x), y: b.y })),
     drops: [lean(d.drops[2]), lean(d.drops[1]), lean(d.drops[0])],
-    stand: { a: P(d.stand.b), b: P(d.stand.a) },
+    stand: { a: P(d.stand.b), b: P(d.stand.a), shift: -(d.stand.shift ?? 0) },
     scoop: { x: X(d.scoop.x), y: d.scoop.y, kick: turn(d.scoop.kick) },
     ramp: {
       mouth: [P(d.ramp.mouth[1]), P(d.ramp.mouth[0])],

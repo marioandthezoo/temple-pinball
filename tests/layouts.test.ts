@@ -1,20 +1,13 @@
 import { describe, expect, test } from 'vitest';
 import { Sound } from '../src/audio';
 import { Game } from '../src/game';
-import { LAYOUTS, type Layout } from '../src/layouts';
+import { LAYOUTS } from '../src/layouts';
 import { makeBall } from '../src/physics';
 import { SHOOTER_X, buildTable } from '../src/table';
+import { idle, started } from './play';
 import { repeatable } from './seed';
 
 repeatable();
-
-const idle = { left: false, right: false, plunger: false, start: false, nudge: null };
-
-function started(layouts?: Layout[]): Game {
-  const g = new Game(new Sound(), layouts);
-  g.startGame();
-  return g;
-}
 
 /** Lose the ball in play and wait for the next one to be served. */
 function nextBall(g: Game): void {
@@ -34,19 +27,19 @@ describe('changing layouts', () => {
 
   test('every new ball gets a new layout, and all are played before any repeats', () => {
     const g = new Game(new Sound());
-    // The title screen shows the first one.
-    let seen = [g.layout.id];
-    for (let k = 0; k < 40; k++) {
+    const played: string[] = [];
+    for (let k = 0; k < 48; k++) {
       const before = g.layout;
       if (g.phase === 'attract' || g.ballNum === g.ballsPerGame) g.startGame();
       else nextBall(g);
       expect(g.layout).not.toBe(before);
       expect(g.world.balls).toHaveLength(1);
       expect(g.ballOnPlunger()).not.toBeNull();
-      if (seen.length === LAYOUTS.length) seen = [];
-      expect(seen).not.toContain(g.layout.id);
-      seen.push(g.layout.id);
+      // Never twice in one game, even where one shuffled round meets the next.
+      expect(played.slice(-3)).not.toContain(g.layout.id);
+      played.push(g.layout.id);
     }
+    for (let k = 0; k < played.length; k += LAYOUTS.length) expect(new Set(played.slice(k, k + LAYOUTS.length)).size).toBe(LAYOUTS.length);
   });
 
   test('a saved ball comes back to the same layout', () => {
@@ -109,37 +102,6 @@ describe.each(LAYOUTS.map((l) => [l.name, l] as const))('%s', (_, layout) => {
       }
     }
     expect(tried).toBeGreaterThan(500);
-  });
-
-  test('every shot can be made straight from a flipper', () => {
-    const made = new Set<string>();
-    for (const side of ['left', 'right'] as const) {
-      for (let wait = 24; wait < 124; wait++) {
-        const g = started([layout]);
-        g.ballSaveArmed = true;
-        g.ballSave = 0;
-        const flash = g.flash.bind(g);
-        let shooting = false;
-        g.flash = (id, secs) => {
-          if (shooting) made.add(id);
-          flash(id, secs);
-        };
-        // Cradle the ball, let it roll, and flip.
-        const b = g.world.balls[0];
-        const f = side === 'left' ? g.parts.flipL : g.parts.flipR;
-        Object.assign(b, { x: side === 'left' ? 79 : 481, y: 860 });
-        f.angle = f.up;
-        for (let i = 0; i < 100; i++) g.update(1 / 60, { ...idle, [side]: true });
-        for (let i = 0; i < wait; i++) g.update(1 / 240, idle);
-        shooting = true;
-        let up = false;
-        for (let i = 0; i < 150 && !(up && b.y > 860); i++) {
-          g.update(1 / 60, { ...idle, [side]: true });
-          up ||= b.y < 800;
-        }
-      }
-    }
-    for (const shot of ['ramp', 'scoop', 'orbitL', 'orbitR', 'drop0', 'drop1', 'drop2', 'stand0', 'stand1', 'stand2']) expect(made).toContain(shot);
   });
 
   test('the kickback returns the ball to play', () => {

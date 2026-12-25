@@ -65,6 +65,8 @@ export interface Message {
 const HS_KEY = 'temple-pinball.highscores';
 const PLUNGE_MIN = 1300;
 const PLUNGE_MAX = 3050;
+/** Level with the shooter gate: a ball below this is in play. */
+const PLAY_Y = 345;
 
 export class Game {
   parts: TableParts;
@@ -126,6 +128,8 @@ export class Game {
 
   /** Layouts still to come, in shuffled order, so none repeats until all have been played. */
   private deck: Layout[] = [];
+  /** The last few dealt: they go to the bottom of the next deck. */
+  private recent: Layout[] = [];
   /** How often a stuck ball had to be shaken loose. */
   ballSearches = 0;
   /** Seconds the ball has been at rest where it should not be. */
@@ -136,7 +140,11 @@ export class Game {
     public sound: Sound,
     private layouts: Layout[] = LAYOUTS,
   ) {
-    this.parts = buildTable(this.dealLayout());
+    // The title screen only shows a layout: it still has to be played.
+    const first = this.dealLayout();
+    this.deck.unshift(first);
+    this.recent = [];
+    this.parts = buildTable(first);
     this.highScores = loadScores();
   }
 
@@ -193,17 +201,15 @@ export class Game {
 
   // ---------- layouts ----------
 
-  /** Take the next layout from the shuffled deck, never the one in play. */
+  /** Take the next layout from the shuffled deck. */
   private dealLayout(): Layout {
     if (!this.deck.length) {
-      this.deck = [...this.layouts];
-      for (let i = this.deck.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [this.deck[i], this.deck[j]] = [this.deck[j], this.deck[i]];
-      }
-      if (this.deck.length > 1 && this.deck[this.deck.length - 1] === this.parts?.layout) this.deck.unshift(this.deck.pop()!);
+      const shuffled = this.layouts.map((l) => ({ l, order: Math.random() + (this.recent.includes(l) ? 0 : 1) }));
+      this.deck = shuffled.sort((a, b) => a.order - b.order).map((s) => s.l);
     }
-    return this.deck.pop()!;
+    const next = this.deck.pop()!;
+    this.recent = [...this.recent, next].slice(-3);
+    return next;
   }
 
   /** Rebuild the table on the next layout. Only while no ball is on it. */
@@ -486,7 +492,9 @@ export class Game {
       if (b.held) continue;
       const { x, y, py } = b;
 
-      if (b.x < SHOOTER_X && !this.ballSaveArmed && this.phase === 'play') this.ballSaveArmed = true;
+      // Ball save starts once the ball drops into the playfield; until then a
+      // top lane still counts as the skill shot.
+      if (x < SHOOTER_X && y > PLAY_Y && !this.ballSaveArmed && this.phase === 'play') this.ballSaveArmed = true;
 
       // Shooter gate flap.
       if (x > SHOOTER_X && py >= 340 && y < 340) this.sound.gate(x);

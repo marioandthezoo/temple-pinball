@@ -9,6 +9,7 @@ import { type Ctx, facets, hgrad, mix, poly, rng, shade, vgrad } from './paint';
 import { type Dust, SCENES, SCENE_H, SCENE_ORDER, type Scene } from './scenes';
 import type { Layout, Mark, Pt } from './layouts';
 import {
+  type TableParts,
   ARC,
   FRAME_POSTS,
   GATES,
@@ -74,7 +75,7 @@ interface Layer {
 
 /** The painted parts of one layout. */
 interface LayoutArt {
-  layout: Layout;
+  table: TableParts;
   /** On the playfield: walls, posts, lane guides and signs. */
   pieces: Layer;
   /** Above the ball: the mine-cart ramp. */
@@ -148,7 +149,7 @@ export class Renderer {
     const k = this.scale * this.dpr;
     this.parts = this.tableLayer(k, (c) => this.drawFixedParts(c));
     this.apron = this.tableLayer(k, (c) => this.drawApron(c), 0, 1020);
-    this.art = this.paintLayout(this.game.layout);
+    this.art = this.paintLayout(this.game.parts);
     this.oldArt = null;
     this.morph = 1;
     this.paintScene(this.scene);
@@ -170,10 +171,11 @@ export class Renderer {
     return { img, k, x: px / k, y: py / k };
   }
 
-  private paintLayout(l: Layout): LayoutArt {
+  private paintLayout(table: TableParts): LayoutArt {
     const k = this.scale * this.dpr;
+    const l = table.layout;
     return {
-      layout: l,
+      table,
       pieces: this.tableLayer(k, (c) => this.drawPieces(c, l), 50, 90, 510, 720),
       ramp: this.tableLayer(k, (c) => this.drawRamp(c, l), 30, 170, 530, 820),
     };
@@ -181,9 +183,9 @@ export class Renderer {
 
   /** Follow the game to the next layout: the old parts sink, the new ones rise. */
   private updateLayout(dt: number): void {
-    if (this.art && this.art.layout !== this.game.layout) {
+    if (this.art && this.art.table !== this.game.parts) {
       this.oldArt = this.art;
-      this.art = this.paintLayout(this.game.layout);
+      this.art = this.paintLayout(this.game.parts);
       this.morph = 0;
     }
     this.morph = Math.min(1, this.morph + dt / MORPH_SECS);
@@ -1006,11 +1008,17 @@ export class Renderer {
     const blink = (hz: number) => (Math.floor(t * hz) % 2 === 0 ? 1 : 0.12);
     this.drawInserts(c, blink);
     this.drawMechanisms(c);
-    c.globalAlpha = rise;
-    this.drawShotLights(c, blink);
-    this.drawToys(c, t);
+    for (const [table, a] of [
+      [oldArt?.table, sink],
+      [art.table, rise],
+    ] as const) {
+      if (!table || a <= 0) continue;
+      c.globalAlpha = a;
+      this.drawShotLights(c, blink, table.layout);
+      this.drawToys(c, t, table);
+    }
     c.globalAlpha = 1;
-    if (rise < 1 && !this.calm.matches) this.drawDust(c, art.layout, rise);
+    if (rise < 1 && !this.calm.matches) this.drawDust(c, art.table.layout, rise);
     for (const f of g.world.flippers) this.drawFlipper(c, f);
     this.drawBoulder(c);
     const riding = new Set(g.riders.map((r) => r.ball));
@@ -1174,9 +1182,8 @@ export class Renderer {
   }
 
   /** The lights that belong to a layout: top lanes, shots, locks and H-A-T. */
-  private drawShotLights(c: Ctx, blink: (hz: number) => number): void {
+  private drawShotLights(c: Ctx, blink: (hz: number) => number, l: Layout): void {
     const g = this.game;
-    const l = g.layout;
     const m = g.mode;
     const shots = m?.def.shots ?? [];
     const plunging = g.ballOnPlunger() !== null;
@@ -1221,12 +1228,12 @@ export class Renderer {
     this.arrow(c, l.arrows.drops, '120,255,120', shots.includes('drop') ? blink(4) : 0);
 
     // H-A-T standup lights, on the side the player shoots from.
-    const { a, b } = l.stand;
+    const { a, b, shift = 0 } = l.stand;
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const nx = -(b[1] - a[1]) / len;
     const ny = (b[0] - a[0]) / len;
     standups(l).forEach((s, i) => {
-      this.insert(c, (s.ax + s.bx) / 2 + nx * 23, (s.ay + s.by) / 2 + ny * 23, 8, '255,210,60', g.hat[i] ? 1 : g.flashAmt(`stand${i}`) * 2, 'HAT'[i]);
+      this.insert(c, (s.ax + s.bx) / 2 + nx * 23 + ny * shift, (s.ay + s.by) / 2 + ny * 23 - nx * shift, 8, '255,210,60', g.hat[i] ? 1 : g.flashAmt(`stand${i}`) * 2, 'HAT'[i]);
     });
   }
 
@@ -1271,8 +1278,9 @@ export class Renderer {
     if (Math.abs(g.spinnerVel) > 3) this.drawGlow(c, 41, y, 40, '255,220,120', 0.5);
   }
 
-  private drawToys(c: Ctx, t: number): void {
+  private drawToys(c: Ctx, t: number, table: TableParts): void {
     const g = this.game;
+    const { layout, drops } = table;
 
     // Pop bumpers: sun-disc caps over a ring of red glass.
     const bumper = (lit: boolean) => (q: Ctx) => {
@@ -1324,7 +1332,7 @@ export class Renderer {
     };
     const offS = this.sprite('bump0', 82, 82, bumper(false));
     const onS = this.sprite('bump1', 82, 82, bumper(true));
-    g.layout.bumpers.forEach((bp, i) => {
+    layout.bumpers.forEach((bp, i) => {
       const fl = Math.min(1, g.flashAmt(`bumper${i}`) / 0.18);
       this.stamp(c, offS, bp.x, bp.y, 82, 82);
       this.stamp(c, onS, bp.x, bp.y, 82, 82, fl);
@@ -1369,11 +1377,11 @@ export class Renderer {
       q.fillStyle = '#d02a1c';
       q.fillRect(8.4, -5.2, 1.5, 1.5);
     });
-    g.layout.drops.forEach((d, i) => {
+    layout.drops.forEach((d, i) => {
       c.save();
       c.translate(d.x, d.y);
       c.rotate(d.angle);
-      if (g.parts.drops[i].enabled) this.stamp(c, tablet, 0, 0, 40, 30);
+      if (drops[i].enabled) this.stamp(c, tablet, 0, 0, 40, 30);
       else {
         c.fillStyle = '#060304';
         c.beginPath();
@@ -1388,7 +1396,7 @@ export class Renderer {
     });
 
     // H-A-T standups.
-    standups(g.layout).forEach((s, i) => {
+    standups(layout).forEach((s, i) => {
       const hit = g.flashAmt(`stand${i}`);
       const l: [number, number][] = [[s.ax, s.ay], [s.bx, s.by]];
       this.stroke(c, l, 'rgba(0,0,0,0.55)', 13, 3, 5);
@@ -1435,7 +1443,7 @@ export class Renderer {
         q.restore();
       }
     });
-    const { scoop } = g.layout;
+    const { scoop } = layout;
     this.stamp(c, mouth, scoop.x, scoop.y, 74, 74);
     const waiting = g.phase === 'play' && !g.mode && !g.multiball ? 0.35 : 0;
     this.drawGlow(c, scoop.x, scoop.y, 34 + g.flashAmt('scoop') * 40, '255,180,70', waiting + g.flashAmt('scoop'));

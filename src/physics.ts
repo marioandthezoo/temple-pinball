@@ -153,10 +153,12 @@ export class World {
     this.hits = [];
     let maxV = 0;
     for (const b of this.balls) maxV = Math.max(maxV, Math.hypot(b.vx, b.vy));
-    // Fast-moving flippers need fine steps too, or they sweep through balls.
-    let minSteps = 8;
-    for (const f of this.flippers) if (f.w !== 0 || f.pressed !== (f.angle === f.up)) minSteps = 16;
-    const steps = Math.min(48, Math.max(minSteps, Math.ceil((maxV * dt) / 3)));
+    // Steps of the same length at any screen refresh rate, or a flip would send
+    // the ball a different way on a faster screen. Finer while a flipper moves,
+    // or it would sweep through balls.
+    let rate = 720;
+    for (const f of this.flippers) if (f.w !== 0 || f.pressed !== (f.angle === f.up)) rate = 1440;
+    const steps = Math.min(48, Math.max(1, Math.ceil(dt * rate - 0.01), Math.ceil((maxV * dt) / 3)));
     const h = dt / steps;
     for (let s = 0; s < steps; s++) {
       for (const f of this.flippers) f.update(h);
