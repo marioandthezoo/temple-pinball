@@ -27,9 +27,22 @@ test('a new game started during multiball begins with one waiting ball', () => {
   g.startGame();
   g.multiball = true;
   g.autoLaunch = 2;
+  g.superLit = true;
   g.startGame();
   run(g, 5);
   expect(g.autoLaunch).toBe(0);
+  expect(g.superLit).toBe(false);
   expect(g.world.balls).toHaveLength(1);
+  expect(g.ballOnPlunger()).not.toBeNull();
+});
+
+test('pausing in the middle of a plunger pull does not launch the ball', () => {
+  const g = new Game(new Sound());
+  g.startGame();
+  run(g, 0.2);
+  run(g, 0.6, { right: true });
+  expect(g.plungerPower).toBeGreaterThan(0.3);
+  g.cancelPlunge();
+  run(g, 0.5);
   expect(g.ballOnPlunger()).not.toBeNull();
 });

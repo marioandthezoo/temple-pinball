@@ -205,7 +205,8 @@ export class Game {
     if (this.boulderOn) this.setBoulder(false);
     this.sound.cart(false);
     this.autoLaunch = 0;
-    this.plungerCharging = false;
+    this.superLit = false;
+    this.cancelPlunge();
     this.startKeyHeld = true;
     this.parts = buildTable();
     this.phase = 'play';
@@ -428,6 +429,13 @@ export class Game {
       if (b && this.plungerPower > 0.05) this.fire(b, this.plungerPower);
       this.plungerPower = 0;
     }
+  }
+
+  /** Let the plunger back without launching: for a pause or a new game. */
+  cancelPlunge(): void {
+    this.plungerCharging = false;
+    this.plungerPower = 0;
+    this.sound.plungerPull(false);
   }
 
   private fire(b: Ball, power: number): void {

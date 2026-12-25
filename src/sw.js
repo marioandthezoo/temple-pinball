@@ -32,9 +32,10 @@ self.addEventListener('fetch', (e) => {
     // Page: newest version first, the saved copy when offline. "no-cache" makes
     // the browser check with the server, so its own HTTP cache can't return the
     // previous release's page.
-    e.respondWith(fetch(request, { cache: 'no-cache' }).catch(() => caches.open(CACHE).then((c) => c.match('./'))));
+    e.respondWith(fetch(request, { cache: 'no-cache' }).catch(() => caches.open(CACHE).then((c) => c.match('./', { ignoreVary: true }))));
     return;
   }
   // Files: only what this release installed; everything else goes to the network.
-  e.respondWith(caches.open(CACHE).then(async (c) => (await c.match(request)) ?? fetch(request)));
+  // ignoreVary: they are plain files, the same for every request.
+  e.respondWith(caches.open(CACHE).then(async (c) => (await c.match(request, { ignoreVary: true })) ?? fetch(request)));
 });

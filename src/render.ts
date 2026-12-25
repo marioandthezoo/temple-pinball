@@ -128,6 +128,8 @@ export class Renderer {
     this.parts = this.tableLayer(this.scale * this.dpr, (c) => this.drawFixedParts(c));
     this.overlay = this.tableLayer(this.scale * this.dpr, (c) => this.drawOverlay(c));
     this.paintScene(this.scene);
+    // An adventure can end with the ball in play: have home ready for it.
+    this.paintScene('home');
   }
 
   private tableLayer(k: number, fn: (c: Ctx) => void): Layer {
@@ -199,7 +201,7 @@ export class Renderer {
   private updateScene(t: number, dt: number): void {
     const want = this.wantedScene(t);
     if (want !== this.scene) {
-      if (!this.field.has(want)) this.paintScene(want);
+      this.paintScene(want);
       this.prevScene = this.scene;
       this.scene = want;
       this.fade = 0;

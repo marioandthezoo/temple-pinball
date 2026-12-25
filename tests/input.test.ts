@@ -53,6 +53,26 @@ describe('playing', () => {
     expect(controls.read()).toMatchObject({ left: false, right: false });
   });
 
+  test('on a Mac, the same goes for Ctrl, and for a Shift held through the menu', () => {
+    controls = new Controls((target = new EventTarget()), true);
+    const ctrl = { ctrlKey: true };
+    key('keydown', 'ControlRight', ctrl);
+    key('keydown', 'ControlLeft', ctrl);
+    key('keydown', 'ControlLeft', ctrl); // released
+    expect(controls.read()).toMatchObject({ left: false, right: true });
+    key('keyup', 'ControlRight');
+
+    key('keydown', 'ShiftRight');
+    controls.menuOpen = true;
+    controls.releaseAll();
+    controls.menuOpen = false;
+    key('keydown', 'ShiftLeft');
+    key('keydown', 'ShiftRight'); // released
+    expect(controls.read()).toMatchObject({ left: true, right: false });
+    key('keydown', 'ShiftRight'); // pressed again
+    expect(controls.read()).toMatchObject({ left: true, right: true });
+  });
+
   test('Enter and Space start a game; a flipper key does not', () => {
     key('keydown', 'ShiftLeft');
     key('keydown', 'ArrowRight');

@@ -17,6 +17,9 @@ const GAME_KEYS = new Set([...LEFT, ...RIGHT, ...PLUNGER, ...Object.keys(NUDGE)]
 
 export class Controls {
   private keys = new Set<string>();
+  /** Shift and Ctrl keys that are physically down. Unlike `keys`, this survives
+   *  releaseAll(), so a later release is still recognised. */
+  private modifiers = new Set<string>();
   private startPulse = false;
   private nudgeQueue: { x: number; y: number }[] = [];
   /** While the menu is open, keys drive the menu instead of the table. */
@@ -33,13 +36,17 @@ export class Controls {
   ) {
     target.addEventListener('keydown', (e) => this.keyDown(e as KeyboardEvent));
     target.addEventListener('keyup', (e) => this.keyUp(e as KeyboardEvent));
-    target.addEventListener('blur', () => this.releaseAll());
+    target.addEventListener('blur', () => {
+      this.releaseAll();
+      this.modifiers.clear();
+    });
   }
 
   private keyDown(e: KeyboardEvent): void {
     // Android turns an Esc press, repeat or release that the page did not
     // handle into Back, which would leave the app.
     if (e.code === 'Escape') e.preventDefault();
+    if (this.trackModifiers(e, true)) return;
     // Leave Cmd / Alt shortcuts to the browser. macOS sends no keyup for keys
     // released while Cmd is down, so let go of everything as well.
     if (e.metaKey || e.altKey) {
@@ -55,11 +62,6 @@ export class Controls {
       return;
     }
     this.onAnyKey();
-    // No Shift is down any more: drop one whose release was never reported.
-    if (!e.shiftKey) this.dropShift();
-    // Chrome and Safari on macOS report letting go of one Shift, while the other
-    // is still held, as a second keydown of the key that was released.
-    if (this.isMac && e.code.startsWith('Shift') && this.keys.delete(e.code)) return;
     if (e.code === 'Escape' || (e.code === 'KeyP' && !e.ctrlKey)) {
       e.preventDefault();
       this.onPause();
@@ -96,12 +98,33 @@ export class Controls {
   private keyUp(e: KeyboardEvent): void {
     if (e.code === 'Escape') e.preventDefault();
     this.keys.delete(e.code);
-    if (!e.shiftKey) this.dropShift();
+    this.trackModifiers(e, false);
   }
 
-  private dropShift(): void {
-    this.keys.delete('ShiftLeft');
-    this.keys.delete('ShiftRight');
+  /**
+   * Follow the Shift and Ctrl keys. Returns true when a keydown is really a
+   * release: with both Shifts (or both Ctrls) held, Chrome and Safari on macOS
+   * report letting go of one as a second keydown of that key.
+   */
+  private trackModifiers(e: KeyboardEvent, down: boolean): boolean {
+    // Neither side is down any more: drop one whose release was never reported.
+    if (!e.shiftKey) this.drop('ShiftLeft', 'ShiftRight');
+    if (!e.ctrlKey) this.drop('ControlLeft', 'ControlRight');
+    if (!/^(Shift|Control)/.test(e.code)) return false;
+    if (down && this.isMac && !e.repeat && this.modifiers.has(e.code)) {
+      this.drop(e.code);
+      return true;
+    }
+    if (down) this.modifiers.add(e.code);
+    else this.modifiers.delete(e.code);
+    return false;
+  }
+
+  private drop(...codes: string[]): void {
+    for (const code of codes) {
+      this.keys.delete(code);
+      this.modifiers.delete(code);
+    }
   }
 
   releaseAll(): void {

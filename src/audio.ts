@@ -374,7 +374,9 @@ export class Sound {
       gain.connect(this.sfx);
       let n = 0;
       const timer = setInterval(() => {
-        if (!this.ctx) return;
+        // While paused the audio clock stands still: anything scheduled now would
+        // pile up and play all at once on resume.
+        if (this.ctx?.state !== 'running') return;
         const t = this.ctx.currentTime;
         this.noise(gain, t, { f: n % 2 ? 2400 : 1800, q: 3, gain: 0.12, decay: 0.012 });
         if (n % 4 === 0) this.tone(gain, t, { f: 180, f1: 120, gain: 0.12, decay: 0.03 });

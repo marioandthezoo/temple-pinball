@@ -224,7 +224,7 @@ export class Dmd {
     if (live && g.phase === 'play') this.scene(live, still ? 3 : t, 0.2);
     const msg = g.messages[0];
     if (msg) {
-      const blink = msg.big && Math.floor(t * 6) % 2 === 0 ? 0.75 : 1;
+      const blink = !still && msg.big && Math.floor(t * 6) % 2 === 0 ? 0.75 : 1;
       if (msg.bottom) {
         const sc = this.textWidth(msg.top, 2) <= DMD_W && msg.big ? 2 : 1;
         this.center(msg.top, sc === 2 ? 3 : 6, sc, blink);
@@ -232,7 +232,7 @@ export class Dmd {
       } else {
         this.fit(msg.top, 9, 2, blink);
       }
-      this.border(t);
+      this.border(still ? 0 : t);
       return;
     }
     if (g.phase === 'attract') {
@@ -276,7 +276,7 @@ export class Dmd {
       status = Math.floor(t * 2) % 2 ? `BALL ${g.ballNum}` : 'LAUNCH!';
     }
     this.center(status, 23, 1, 0.85);
-    if (g.tilted) this.center('TILT', 23, 1, Math.floor(t * 4) % 2 ? 1 : 0.3);
+    if (g.tilted) this.center('TILT', 23, 1, still || Math.floor(t * 4) % 2 ? 1 : 0.3);
   }
 
   private border(t: number): void {

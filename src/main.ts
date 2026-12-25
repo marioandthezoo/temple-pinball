@@ -54,6 +54,7 @@ function setPaused(p: boolean): void {
   controls.menuOpen = p;
   controls.releaseAll();
   if (p) {
+    game.cancelPlunge();
     menuButtons[0].focus();
     void sound.ctx?.suspend();
   } else {
