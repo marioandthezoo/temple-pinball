@@ -5,10 +5,13 @@ import { repeatable } from './seed';
 
 repeatable();
 
-test('a plunge into the blinking lane is a skill shot', () => {
-  let hits = 0;
-  for (const layout of LAYOUTS) {
-    for (let hold = 4; hold < 70; hold++) {
+describe.each(LAYOUTS.map((l) => [l.name, l] as const))('%s', (_, layout) => {
+  test('about half a pull reaches the top lanes, and the blinking one is a skill shot', () => {
+    let reached = 0;
+    let won = 0;
+    const tries = 60;
+    for (let n = 0; n < tries; n++) {
+      const hold = 28 + (n % 10); // 0.47 to 0.62 s of a 1.1 s pull
       const g = started([layout]);
       const lit = g.skillLane;
       let first = -1;
@@ -17,17 +20,16 @@ test('a plunge into the blinking lane is a skill shot', () => {
         if (first < 0 && /^lane\d/.test(id)) first = Number(id[4]);
         flash(id, secs);
       };
-      let shown = false;
       for (let i = 0; i < 60 * 4 && first < 0; i++) g.update(1 / 60, { ...idle, plunger: i > 2 && i < 2 + hold });
-      shown = g.messages.some((m) => m.top === 'SKILL SHOT');
+      const shown = g.messages.some((m) => m.top === 'SKILL SHOT');
       expect(shown).toBe(first === lit && !g.ballSaveArmed);
-      if (shown) hits++;
+      if (first >= 0) reached++;
+      if (shown) won++;
     }
-  }
-  expect(hits).toBeGreaterThan(3);
-});
+    expect(reached / tries).toBeGreaterThan(0.5);
+    expect(won / tries).toBeGreaterThan(0.1);
+  });
 
-describe.each(LAYOUTS.map((l) => [l.name, l] as const))('%s', (_, layout) => {
   // The refresh rates of ordinary and of fast screens.
   test.each([60, 144])('every shot can be made straight from a flipper at %i Hz', (hz) => {
     const made = new Map<string, number>();

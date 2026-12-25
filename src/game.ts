@@ -63,8 +63,12 @@ export interface Message {
 }
 
 const HS_KEY = 'temple-pinball.highscores';
-const PLUNGE_MIN = 1300;
-const PLUNGE_MAX = 3050;
+/**
+ * Launch speed for a pull of 0 to 1. Only speeds near 2200 reach the top lanes,
+ * so the curve is flattest there: about half a pull goes for the skill shot, a
+ * full one (3050) flies past.
+ */
+const plungeSpeed = (power: number): number => 2200 + 500 * (power - 0.5) + 4800 * (power - 0.5) ** 3;
 /** Level with the shooter gate: a ball below this is in play. */
 const PLAY_Y = 345;
 
@@ -462,7 +466,7 @@ export class Game {
   }
 
   private fire(b: Ball, power: number): void {
-    b.vy = -(PLUNGE_MIN + (PLUNGE_MAX - PLUNGE_MIN) * power) * (0.97 + Math.random() * 0.06);
+    b.vy = -plungeSpeed(power) * (0.99 + Math.random() * 0.02);
     b.vx = 0;
     this.sound.plungerRelease(power);
   }

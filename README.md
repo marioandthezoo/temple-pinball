@@ -39,7 +39,7 @@ A ball that is saved, and the extra balls of a multiball, stay on the same layou
 
 ## The table
 
-- **A-R-K top lanes**: light all three to raise the bonus multiplier (up to 6×). Flipper buttons rotate the lit lanes. A plunge into the blinking lane is a **Skill Shot**.
+- **A-R-K top lanes**: light all three to raise the bonus multiplier (up to 6×). Flipper buttons rotate the lit lanes. A plunge into the blinking lane is a **Skill Shot**: about half a pull reaches the lanes, a full one flies past.
 - **Idol pop bumpers**, **slingshots**, and a **spinner** in the left orbit.
 - **Snake Pit drop targets**: clear the bank to light **Idol Lock** at the scoop.
 - **H-A-T standups**: complete them to re-light the left-outlane **kickback**.
