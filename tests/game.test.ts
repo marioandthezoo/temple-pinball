@@ -21,7 +21,8 @@ test('bot plays full games without stuck or escaped balls', () => {
   let last = '';
   let games = 0;
   const rnd = seeded(1);
-  while (t < 60 * 15) {
+  // At least 15 minutes, and on to the end of a game: a good one can take longer.
+  while (t < 60 * 15 || (!games && t < 60 * 60)) {
     const balls = g.world.balls.filter((b) => !b.held);
     inp.left = balls.some((b) => b.y > 900 && b.y < 1010 && b.x > 150 && b.x < 280 && b.vy > -100 && rnd() < 0.5);
     inp.right = balls.some((b) => b.y > 900 && b.y < 1010 && b.x > 280 && b.x < 420 && b.vy > -100 && rnd() < 0.5);

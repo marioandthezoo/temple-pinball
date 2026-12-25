@@ -107,7 +107,7 @@ const CAVERN: LayoutDef = {
   },
   walls: [[[256, 512], [280, 486], [304, 512]]],
   posts: [],
-  boulder: { y: 430, x0: 170, x1: 420 },
+  boulder: { y: 430, x0: 232, x1: 420 },
   arrows: { scoop: { x: 160, y: 570, angle: -1.93 }, drops: { x: 384, y: 626, angle: -1.19 } },
   signs: {
     scoop: { x: 148, y: 514, angle: 0 },
@@ -174,7 +174,7 @@ const WELL: LayoutDef = {
   },
   walls: [[[62, 432], [115, 452]]],
   posts: [],
-  boulder: { y: 434, x0: 178, x1: 382 },
+  boulder: { y: 427, x0: 178, x1: 382 },
   arrows: { scoop: { x: 280, y: 532, angle: UP }, drops: { x: 280, y: 628, angle: UP } },
   signs: {
     scoop: { x: 324, y: 498, angle: 0 },

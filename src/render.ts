@@ -260,7 +260,7 @@ export class Renderer {
     // Paint the remaining scenes ahead of time, one at a time, in quiet
     // moments, so an adventure never starts with a hitch.
     const g = this.game;
-    const waiting = g.world.balls.length === 1 && g.ballOnPlunger() !== null && !g.plungerCharging;
+    const waiting = g.world.balls.length === 1 && g.ballToLaunch() !== null && !g.plungerCharging;
     const quiet = g.phase !== 'play' || waiting;
     if (quiet && this.fade >= 1 && ++this.warmTick % 20 === 0) {
       const next = SCENE_ORDER.find((id) => !this.field.has(id) || this.stale.has(id));
@@ -1186,7 +1186,7 @@ export class Renderer {
     const g = this.game;
     const m = g.mode;
     const shots = m?.def.shots ?? [];
-    const plunging = g.ballOnPlunger() !== null;
+    const plunging = g.ballToLaunch() !== null;
 
     // A-R-K top lanes.
     l.lanes.forEach((x, i) => {
@@ -1649,7 +1649,7 @@ export class Renderer {
       c.fillRect(SHOOTER_X + 6, PLUNGER.top - 192, 8, 124);
       c.fillStyle = mix('#ffd84a', '#ff2a1a', p);
       c.fillRect(SHOOTER_X + 7, PLUNGER.top - 69 - p * 122, 6, p * 122);
-    } else if (this.game.phase === 'play' && this.game.ballOnPlunger() && Math.floor(t * 2) % 2 === 0) {
+    } else if (this.game.phase === 'play' && this.game.ballToLaunch() && Math.floor(t * 2) % 2 === 0) {
       this.plaque(c, 'HOLD R SHIFT', PLUNGER.x, 930, 11, -Math.PI / 2);
     }
   }

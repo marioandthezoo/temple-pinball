@@ -151,6 +151,7 @@ export class World {
    */
   step(dt: number, perSubstep?: (h: number) => void): Hit[] {
     this.hits = [];
+    if (dt <= 0) return this.hits; // two frames can carry the same time
     let maxV = 0;
     for (const b of this.balls) maxV = Math.max(maxV, Math.hypot(b.vx, b.vy));
     // Steps of the same length at any screen refresh rate, or a flip would send

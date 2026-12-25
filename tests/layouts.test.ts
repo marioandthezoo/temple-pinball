@@ -39,7 +39,14 @@ describe('changing layouts', () => {
       expect(played.slice(-3)).not.toContain(g.layout.id);
       played.push(g.layout.id);
     }
-    for (let k = 0; k < played.length; k += LAYOUTS.length) expect(new Set(played.slice(k, k + LAYOUTS.length)).size).toBe(LAYOUTS.length);
+    const endings = new Set<string>();
+    for (let k = 0; k < played.length; k += LAYOUTS.length) {
+      const round = played.slice(k, k + LAYOUTS.length);
+      expect(new Set(round).size).toBe(LAYOUTS.length);
+      endings.add(round.slice(-3).sort().join());
+    }
+    // Each round is mixed afresh, not the same few always last.
+    expect(endings.size).toBeGreaterThan(3);
   });
 
   test('a saved ball comes back to the same layout', () => {

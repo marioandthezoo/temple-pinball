@@ -69,6 +69,11 @@ const HS_KEY = 'temple-pinball.highscores';
  * full one (3050) flies past.
  */
 const plungeSpeed = (power: number): number => 2200 + 500 * (power - 0.5) + 4800 * (power - 0.5) ** 3;
+const shuffled = <T>(items: T[]): T[] =>
+  items
+    .map((item) => ({ item, order: Math.random() }))
+    .sort((a, b) => a.order - b.order)
+    .map((s) => s.item);
 /** Level with the shooter gate: a ball below this is in play. */
 const PLAY_Y = 345;
 
@@ -109,7 +114,10 @@ export class Game {
   private startKeyHeld = false;
   riders: RampRider[] = [];
   scoopHold: { ball: Ball; t: number } | null = null;
+  /** Balls still to be served and launched for the player. */
   autoLaunch = 0;
+  /** One of them is in the shooter lane. */
+  private autoServed = false;
   autoTimer = 0;
   stats = { ramps: 0, orbits: 0, targets: 0, bumpers: 0, spins: 0, modes: 0 };
   rampsGame = 0;
@@ -132,7 +140,7 @@ export class Game {
 
   /** Layouts still to come, in shuffled order, so none repeats until all have been played. */
   private deck: Layout[] = [];
-  /** The last few dealt: they go to the bottom of the next deck. */
+  /** The last three dealt: they are not among the first three of the next deck, so no game has the same one twice. */
   private recent: Layout[] = [];
   /** How often a stuck ball had to be shaken loose. */
   ballSearches = 0;
@@ -194,6 +202,11 @@ export class Game {
     return null;
   }
 
+  /** The ball the player may launch: not one that is about to be launched for them. */
+  ballToLaunch(): Ball | null {
+    return this.autoLaunch > 0 || this.autoServed ? null : this.ballOnPlunger();
+  }
+
   ballInShooterLane(): boolean {
     return this.world.balls.some((b) => b.x > SHOOTER_X + 2 && b.y > 360);
   }
@@ -208,8 +221,8 @@ export class Game {
   /** Take the next layout from the shuffled deck. */
   private dealLayout(): Layout {
     if (!this.deck.length) {
-      const shuffled = this.layouts.map((l) => ({ l, order: Math.random() + (this.recent.includes(l) ? 0 : 1) }));
-      this.deck = shuffled.sort((a, b) => a.order - b.order).map((s) => s.l);
+      const first = shuffled(this.layouts.filter((l) => !this.recent.includes(l))).slice(0, 3);
+      this.deck = [...shuffled(this.layouts.filter((l) => !first.includes(l))), ...first];
     }
     const next = this.deck.pop()!;
     this.recent = [...this.recent, next].slice(-3);
@@ -271,6 +284,7 @@ export class Game {
     this.warnings = 0;
     this.ballSave = 10;
     this.ballSaveArmed = false;
+    this.autoServed = false;
     this.skillLane = Math.floor(Math.random() * 3);
     this.changeLayout();
     this.sound.tableShift();
@@ -441,7 +455,7 @@ export class Game {
   }
 
   private updatePlunger(dt: number, input: Input): void {
-    const b = this.ballOnPlunger();
+    const b = this.ballToLaunch();
     // Plunger: Space/Enter/↓, or hold the right flipper while a ball sits in the lane.
     if (!input.plunger) this.startKeyHeld = false;
     const want = (input.plunger && !this.startKeyHeld) || (input.right && !!b);
@@ -472,16 +486,18 @@ export class Game {
   }
 
   private updateAutoLaunch(dt: number): void {
-    if (this.autoLaunch <= 0) return;
+    if (this.autoLaunch <= 0 && !this.autoServed) return;
     this.autoTimer -= dt;
     if (this.autoTimer > 0) return;
     const onPlunger = this.ballOnPlunger();
     if (onPlunger) {
       this.fire(onPlunger, 1);
-      this.autoLaunch--;
+      this.autoServed = false;
       this.autoTimer = 1.0;
-    } else if (!this.ballInShooterLane()) {
+    } else if (this.autoLaunch > 0 && !this.ballInShooterLane()) {
       this.serveBall();
+      this.autoLaunch--;
+      this.autoServed = true;
       this.autoTimer = 0.5;
     }
   }

@@ -272,7 +272,7 @@ export class Dmd {
       if (this.textWidth(status) > DMD_W) status = `${g.mode.def.name.split(' ').pop()} ${left}`;
     } else if (g.multiball) {
       status = `JACKPOT ${fmt(g.jackpot)}`;
-    } else if (g.ballOnPlunger() && g.ballNum >= 1) {
+    } else if (g.ballToLaunch() && g.ballNum >= 1) {
       status = Math.floor(t * 2) % 2 ? `BALL ${g.ballNum}` : 'LAUNCH!';
     }
     this.center(status, 23, 1, 0.85);
