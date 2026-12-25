@@ -21,6 +21,8 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         if (bridge != null) {
             bridge.getWebView().getSettings().setGeolocationEnabled(false);
+            // The button labels do not fit at the largest system text sizes.
+            bridge.getWebView().getSettings().setTextZoom(100);
             bridge.getWebView().setWebChromeClient(new NoCaptureClient(bridge));
         }
         // Keep the screen awake while playing.

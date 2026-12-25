@@ -86,7 +86,7 @@ The included workflow (`.github/workflows/pages.yml`) publishes the game with Gi
 
 Anyone with the link can play. On a phone or tablet, *Add to Home screen* installs it as an app that also works offline. High scores stay on each device.
 
-`dist/` works the same on any other HTTPS host, such as Netlify or itch.io.
+`dist/` works the same on any other HTTPS host that serves it as its own page, such as Netlify.
 
 ### As an Android app
 

@@ -127,8 +127,9 @@ export class Renderer {
   }
 
   /** Fit the window. `touch`: name the on-screen buttons instead of keys.
-   *  `strip`: height in CSS pixels to leave free for them at the bottom. */
-  resize(touch: boolean, strip: number): void {
+   *  `top` and `strip`: heights in CSS pixels to leave free at the top, for a
+   *  camera hole, and at the bottom, for the buttons. */
+  resize(touch: boolean, top: number, strip: number): void {
     this.touch = touch;
     this.vw = Math.max(1, window.innerWidth);
     this.vh = Math.max(1, window.innerHeight);
@@ -137,10 +138,10 @@ export class Renderer {
     this.canvas.height = Math.round(this.vh * this.dpr);
     this.canvas.style.width = `${this.vw}px`;
     this.canvas.style.height = `${this.vh}px`;
-    const room = this.vh - strip;
+    const room = this.vh - top - strip;
     this.scale = Math.min(this.vw / LOGICAL_W, room / LOGICAL_H);
     this.ox = (this.vw - LOGICAL_W * this.scale) / 2;
-    this.oy = Math.max(0, (room - LOGICAL_H * this.scale) / 2);
+    this.oy = top + Math.max(0, (room - LOGICAL_H * this.scale) / 2);
     // While the window is being dragged keep stretching the old layers, and
     // repaint once it settles.
     if (this.parts) this.rebuildAt = performance.now() + 140;

@@ -80,7 +80,8 @@ function fit(): void {
   document.body.classList.toggle('beside', room >= BESIDE);
   document.body.style.setProperty('--beside', `${room}px`);
   // With no room beside the table, it moves up to leave them a strip below.
-  renderer.resize(touch, touch && room < BESIDE ? pad.offsetHeight : 0);
+  const top = parseFloat(getComputedStyle(document.body).paddingTop) || 0;
+  renderer.resize(touch, top, touch && room < BESIDE ? pad.offsetHeight : 0);
 }
 function setTouch(on: boolean): void {
   if (on === touch) return;
@@ -91,11 +92,26 @@ function setTouch(on: boolean): void {
 window.addEventListener('pointerdown', (e) => {
   if (e.pointerType !== 'mouse') setTouch(true);
 });
-byId('start').addEventListener('click', () => {
+const startButton = byId('start');
+const pauseButton = byId('pause');
+let startedAt = -Infinity;
+startButton.addEventListener('click', () => {
   sound.unlock();
-  if (game.phase === 'attract') game.startGame();
+  if (game.phase !== 'attract') return;
+  game.startGame();
+  startedAt = performance.now();
 });
-byId('pause').addEventListener('click', () => setPaused(true));
+pauseButton.addEventListener('click', () => {
+  // The second tap of a double tap on Start lands here.
+  if (performance.now() - startedAt > 600) setPaused(true);
+});
+// Browsers make no click while another finger is down, such as one holding a flipper.
+for (const button of [startButton, pauseButton]) {
+  button.addEventListener('touchend', (e) => {
+    e.preventDefault();
+    button.click();
+  });
+}
 
 /** Keep the buttons in step with the game. */
 function updatePad(): void {
@@ -159,6 +175,8 @@ function renderScores(): void {
 renderScores();
 
 window.addEventListener('resize', fit);
+// A phone may report its safe areas only after the page has loaded.
+new ResizeObserver(fit).observe(document.body);
 fit();
 
 let last = performance.now();

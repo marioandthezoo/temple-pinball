@@ -10,6 +10,10 @@ html, body {
   -webkit-user-select: none;
   user-select: none;
 }
+/* Everything is placed on the window, so this moves nothing. main.ts reads the
+   top one to keep the table clear of a camera hole, and fits again when either
+   changes. */
+body { padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px); }
 #table {
   position: fixed;
   inset: 0;
@@ -134,6 +138,8 @@ body:not(.attract) #start, .attract #flip-left, .attract #flip-right { display: 
   background: rgba(5, 3, 6, 0.72);
 }
 #menu[hidden] { display: none; }
+/* No zooming here: the table and the buttons offer no way to zoom back out. */
+#menu, #menu .card { touch-action: pan-y; }
 #menu .card {
   width: min(380px, calc(100vw - 32px));
   max-height: calc(100vh - 24px);

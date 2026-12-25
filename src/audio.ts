@@ -30,7 +30,8 @@ export class Sound {
   /** Must be called from a user gesture (browsers block audio otherwise). */
   unlock(): void {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') void this.ctx.resume();
+      // 'suspended', or 'interrupted' on an iPhone that was locked meanwhile.
+      if (this.ctx.state !== 'running') void this.ctx.resume();
       return;
     }
     const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
